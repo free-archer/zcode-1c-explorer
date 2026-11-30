@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>1C Explorer</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: var(--color-background-primary, #ffffff);
+    --bg-soft: var(--color-background-secondary, #f5f6f8);
+    --bg-elevated: var(--color-background-tertiary, #ffffff);
+    --fg: var(--color-text-primary, #1c1f24);
+    --fg-soft: var(--color-text-secondary, #5b6472);
+    --border: var(--color-border-primary, #d8dce3);
+    --accent: var(--color-text-link, #2f6fdb);
+    --sel: color-mix(in srgb, var(--accent) 16%, transparent);
+    --line-h: 20px;
+    --bslx-added: #2e7d32;
+    --bslx-modified: #2f6fdb;
+    --bslx-removed: #c0392b;
+  }
+  :root[data-theme="dark"] {
+    --bslx-keyword: #7aa7ff;
+    --bslx-string: #f08a7e;
+    --bslx-number: #e0c07a;
+    --bslx-comment: #8b93a1;
+    --bslx-preprocessor: #b79bff;
+    --bslx-annotation: #5fd4c0;
+    --bslx-punct: #b9c0cc;
+    --bslx-added: #5cb85c;
+    --bslx-modified: #6ea8ff;
+    --bslx-removed: #e06c5d;
+  }
+  :root[data-theme="light"] {
+    --bslx-keyword: #1a54c8;
+    --bslx-string: #b3261e;
+    --bslx-number: #7a4f01;
+    --bslx-comment: #6b7280;
+    --bslx-preprocessor: #7c3aed;
+    --bslx-annotation: #0f766e;
+    --bslx-punct: #444b55;
+  }
+  /* Палитры: только цвета кода, фон и рамки остаются темой. */
+  :root.palette-contrast {
+    --bslx-keyword: #0040d0;
+    --bslx-string: #a00000;
+    --bslx-number: #6b3d00;
+    --bslx-comment: #4a4f57;
+    --bslx-preprocessor: #6a0dad;
+    --bslx-annotation: #00695c;
+    --bslx-punct: #20242a;
+  }
+  :root.palette-contrast[data-theme="dark"] {
+    --bslx-keyword: #9ec1ff;
+    --bslx-string: #ff9a8c;
+    --bslx-number: #f2cf86;
+    --bslx-comment: #b0b7c3;
+    --bslx-preprocessor: #cbb2ff;
+    --bslx-annotation: #7ff0dc;
+    --bslx-punct: #dde3ec;
+  }
+  :root.palette-vscode-dark {
+    --bslx-keyword: #569cd6;
+    --bslx-string: #ce9178;
+    --bslx-number: #b5cea8;
+    --bslx-comment: #6a9955;
+    --bslx-preprocessor: #c586c0;
+    --bslx-annotation: #dcdcaa;
+    --bslx-punct: #d4d4d4;
+  }
+  :root.palette-light {
+    --bslx-keyword: #0000ff;
+    --bslx-string: #a31515;
+    --bslx-number: #098658;
+    --bslx-comment: #008000;
+    --bslx-preprocessor: #af00db;
+    --bslx-annotation: #267f99;
+    --bslx-punct: #333333;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--fg);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #app { display: flex; flex-direction: column; height: 100%; min-width: 0; }
+  header.toolbar {
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--bg-soft);
+  }
+  header .title { font-weight: 650; white-space: nowrap; }
+  header .grow { flex: 1; min-width: 40px; }
+  input, select, textarea, button {
+    font: inherit; color: var(--fg); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 6px;
+  }
+  input, select { padding: 4px 7px; }
+  input[type="search"] { flex: 1; min-width: 90px; }
+  button { padding: 4px 9px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.icon { padding: 4px 7px; }
+  button.icon.active { background: var(--sel); border-color: var(--accent); }
+  .muted { color: var(--fg-soft); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bslx-modified); display: inline-block; }
+  .hidden { display: none !important; }
+  .banner {
+    display: flex; gap: 8px; align-items: center; padding: 6px 10px;
+    background: color-mix(in srgb, var(--bslx-modified) 15%, var(--bg));
+    border-bottom: 1px solid var(--border); font-size: 12px;
+  }
+  .banner.error { background: color-mix(in srgb, var(--bslx-removed) 15%, var(--bg)); }
+  .banner .grow { flex: 1; }
+  main { flex: 1; display: flex; min-height: 0; }
+  aside#sidebar {
+    width: 280px; min-width: 150px; max-width: 60%; border-right: 1px solid var(--border);
+    background: var(--bg-soft); display: flex; flex-direction: column; min-height: 0;
+  }
+  aside#sidebar.hidden { display: none; }
+  aside#sidebar .sidebar-title {
+    padding: 5px 9px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--fg-soft); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 6px;
+  }
+  aside#sidebar .sidebar-title .grow { flex: 1; }
+  .list { overflow: auto; flex: 1; padding: 3px 0 20px; }
+  .row {
+    padding: 3px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 12px; border-left: 2px solid transparent;
+  }
+  .row:hover { background: var(--sel); }
+  .row.active { background: var(--sel); border-left-color: var(--accent); font-weight: 600; }
+  .row .size, .row .muted { color: var(--fg-soft); font-weight: 400; }
+  .row.dir { color: var(--fg-soft); }
+  .row .twisty { display: inline-block; width: 12px; color: var(--fg-soft); }
+  .row .badge { float: right; font-size: 10px; padding: 0 4px; border-radius: 3px; margin-left: 6px; }
+  .row .status-letter { float: right; font-weight: 700; font-size: 11px; margin-left: 6px; }
+  .row[data-change="modified"] .status-letter, .row[data-change="modified"] .name { color: var(--bslx-modified); }
+  .row[data-change="added"], .row[data-change="untracked"] { color: var(--bslx-added); }
+  .row[data-change="added"] .status-letter, .row[data-change="untracked"] .status-letter { color: var(--bslx-added); }
+  .row[data-change="deleted"], .row[data-change="conflicted"] { color: var(--bslx-removed); }
+  .row[data-change="renamed"], .row[data-change="copied"] { color: var(--bslx-keyword, var(--accent)); }
+  .empty { padding: 18px; color: var(--fg-soft); font-size: 12px; }
+  .search-group { padding: 6px 9px 2px; font-size: 11px; color: var(--fg-soft); text-transform: uppercase; letter-spacing: .04em; }
+  .search-hit { padding: 2px 9px 3px 18px; cursor: pointer; font-size: 12px; }
+  .search-hit:hover { background: var(--sel); }
+  .search-hit .line { color: var(--fg-soft); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .search-hit .text { color: var(--fg-soft); font-family: ui-monospace, monospace; white-space: pre; overflow: hidden; text-overflow: ellipsis; display: block; }
+  section.editor-area { flex: 1; display: flex; min-width: 0; min-height: 0; position: relative; }
+  .code-column { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .meta {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    padding: 5px 10px; border-bottom: 1px solid var(--border); color: var(--fg-soft); font-size: 12px; min-height: 30px;
+  }
+  #file-path { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+  .chip { padding: 1px 7px; border-radius: 10px; border: 1px solid var(--border); font-size: 11px; color: var(--fg-soft); cursor: default; }
+  .chip.click { cursor: pointer; }
+  .chip.warn { color: var(--bslx-modified); border-color: color-mix(in srgb, var(--bslx-modified) 50%, var(--border)); }
+  .chip.error { color: var(--bslx-removed); border-color: color-mix(in srgb, var(--bslx-removed) 50%, var(--border)); }
+  .chip.ok { color: var(--bslx-added); border-color: color-mix(in srgb, var(--bslx-added) 45%, var(--border)); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+  .chips .chip.path {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: ui-monospace, monospace;
+  }
+  .dialog-hint { font-size: 11px; margin-top: 7px; }
+  #editor { flex: 1; min-height: 0; overflow: hidden; }
+  #editor .cm-editor { height: 100%; }
+  #empty {
+    position: absolute; inset: 30px 0 0 0; display: flex; align-items: center; justify-content: center;
+    color: var(--fg-soft); background: var(--bg); z-index: 2; font-size: 13px; text-align: center; padding: 24px;
+  }
+  .splitter { width: 5px; cursor: col-resize; background: transparent; flex: 0 0 5px; }
+  .splitter:hover, .splitter.dragging { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  aside.outline {
+    border-left: 1px solid var(--border); background: var(--bg-soft); display: flex; flex-direction: column;
+    min-width: 0; container-type: inline-size; min-height: 0;
+  }
+  aside.outline.hidden { display: none; }
+  aside.outline .outline-head {
+    display: flex; align-items: center; gap: 6px; padding: 5px 8px;
+    border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; color: var(--fg-soft);
+  }
+  aside.outline .outline-head .grow { flex: 1; }
+  #methods { overflow: auto; flex: 1; padding: 2px 0 30px; }
+  .method {
+    display: flex; gap: 6px; align-items: baseline; padding: 2px 8px; cursor: pointer; font-size: 12px;
+    white-space: nowrap; overflow: hidden;
+  }
+  .method:hover { background: var(--sel); }
+  .method.active { background: var(--sel); }
+  .method .kind { color: var(--fg-soft); flex: 0 0 auto; }
+  .method .name { overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .method .export { font-size: 9px; color: var(--accent); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; }
+  .method .start { color: var(--fg-soft); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+  .region {
+    display: flex; gap: 4px; padding: 3px 8px; color: var(--fg-soft); font-size: 11px; cursor: pointer;
+    white-space: nowrap; overflow: hidden;
+  }
+  .region:hover { background: var(--sel); }
+  .region .twisty { width: 10px; }
+  @container (max-width: 169px) {
+    .method .export { display: none; }
+  }
+  footer {
+    border-top: 1px solid var(--border); background: var(--bg-soft); padding: 6px 9px 7px;
+  }
+  footer .target {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--fg-soft); margin-bottom: 4px; min-height: 16px;
+  }
+  footer .target .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  footer .target b { color: var(--fg); }
+  button.link {
+    border: 0; background: transparent; color: var(--accent);
+    padding: 0; font-size: 12px; white-space: nowrap;
+  }
+  button.link:hover:not(:disabled) { border: 0; text-decoration: underline; }
+  footer .row2 { display: flex; gap: 7px; align-items: flex-end; }
+  footer .row2 button { white-space: nowrap; }
+  footer textarea {
+    flex: 1; resize: vertical; min-height: 32px; max-height: 120px; padding: 5px 8px;
+    font: inherit;
+  }
+  .status { color: var(--fg-soft); font-size: 12px; min-height: 16px; margin-top: 3px; white-space: pre-wrap; }
+  .status.error { color: var(--bslx-removed); }
+  .menu {
+    position: fixed; z-index: 2000; min-width: 230px; padding: 4px;
+    background: var(--bg-elevated); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.22);
+  }
+  .menu button {
+    display: block; width: 100%; text-align: left; border: 0; background: transparent;
+    padding: 6px 10px; border-radius: 6px;
+  }
+  .menu button:hover:not(:disabled) { background: var(--sel); }
+  .menu .sep { height: 1px; background: var(--border); margin: 4px 6px; }
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.35);
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+  }
+  .modal {
+    background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.35); max-width: min(1100px, 96vw); max-height: 90vh;
+    display: flex; flex-direction: column; min-width: min(420px, 92vw);
+  }
+  .modal header { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  .modal header .grow { flex: 1; }
+  .modal .body { padding: 12px; overflow: auto; flex: 1; min-height: 0; }
+  .modal .actions { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 12px; border-top: 1px solid var(--border); }
+  .modal label { display: block; margin: 8px 0 3px; color: var(--fg-soft); font-size: 12px; }
+  .modal textarea, .modal input[type="text"], .modal select { width: 100%; }
+  .diff-wrap { display: flex; flex-direction: column; gap: 1px; font: 12px/1.45 ui-monospace, monospace; min-width: 0; }
+  .diff-row { display: grid; grid-template-columns: 52px 1fr 52px 1fr; gap: 0; }
+  .diff-row.unified { grid-template-columns: 52px 52px 1fr; }
+  .diff-row > div { padding: 0 5px; white-space: pre-wrap; word-break: break-word; min-width: 0; }
+  .diff-no { color: var(--fg-soft); text-align: right; user-select: none; background: var(--bg-soft); }
+  .diff-text.ctx { color: var(--fg-soft); }
+  .diff-text.del { background: color-mix(in srgb, var(--bslx-removed) 14%, transparent); }
+  .diff-text.add { background: color-mix(in srgb, var(--bslx-added) 14%, transparent); }
+  .diff-text.chg-old { background: color-mix(in srgb, var(--bslx-modified) 15%, transparent); }
+  .diff-text.chg-new { background: color-mix(in srgb, var(--bslx-modified) 15%, transparent); }
+  .diff-hunk { color: var(--fg-soft); background: var(--bg-soft); padding: 3px 6px; font-size: 11px; }
+  .obj-type { color: var(--fg-soft); font-size: 11px; margin-left: 4px; }
+  .obj-row { padding: 3px 9px 4px 18px; cursor: pointer; font-size: 12px; }
+  .obj-row:hover { background: var(--sel); }
+  .obj-row .muted { color: var(--fg-soft); }
+  @media (max-width: 720px) {
+    header .title, #object-filter { display: none; }
+    aside#sidebar { width: 220px; min-width: 120px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="toolbar">
+    <button id="toggle-tree" class="icon" title="Показать дерево кодовой базы">☰</button>
+    <button id="toggle-methods" class="icon hidden" title="Панель методов">≡</button>
+    <span class="title">1C Explorer</span>
+    <select id="root-select" class="hidden" title="Корень кодовой базы"></select>
+    <select id="search-mode" title="Что искать">
+      <option value="modules">Файлы</option>
+      <option value="code">Код</option>
+    </select>
+    <input id="filter" type="search" placeholder="Модуль: имя или путь…" autocomplete="off" />
+    <label id="regex-label" class="hidden" title="Регулярное выражение"><input id="regex" type="checkbox" /> .*</label>
+    <input id="object-filter" type="search" placeholder="Объект 1С: синоним, имя, тип…" autocomplete="off" />
+    <span class="grow"></span>
+    <span id="dirty-dot" class="dot hidden" title="Есть несохранённые правки"></span>
+    <button id="save" class="primary hidden" title="Сохранить (Ctrl+S)">Сохранить</button>
+    <button id="diff" title="Изменённые файлы (git)">Diff <span id="diff-count"></span></button>
+    <button id="reload" class="icon" title="Перечитать файл с диска">⟳</button>
+    <button id="settings" class="icon" title="Настройки">⚙</button>
+  </header>
+
+  <div id="banner" class="banner hidden"><span class="grow" id="banner-text"></span></div>
+
+  <main>
+    <aside id="sidebar">
+      <div class="sidebar-title"><button id="sidebar-back" class="icon hidden" title="Вернуться к дереву">←</button><span id="sidebar-title-text">Кодовая база</span><span class="grow"></span><button id="sidebar-close" class="icon" title="Скрыть дерево">×</button></div>
+      <div class="list" id="list"><div class="empty">Загрузка…</div></div>
+    </aside>
+
+    <section class="editor-area">
+      <div class="code-column">
+        <div class="meta">
+          <span id="file-path">Файл не выбран</span>
+          <span id="file-meta" class="muted"></span>
+          <span id="status-chip" class="chip hidden"></span>
+          <span id="target-mode" class="chip hidden"></span>
+        </div>
+        <div id="editor"></div>
+        <div id="empty">Выберите модуль в дереве слева</div>
+      </div>
+      <div class="splitter hidden" id="outline-split" title="Потяните, чтобы изменить ширину; двойной клик — сброс"></div>
+      <aside class="outline hidden" id="outline">
+        <div class="outline-head"><span>Методы</span><span class="grow"></span><button id="outline-close" class="icon" title="Скрыть">×</button></div>
+        <div id="methods"></div>
+      </aside>
+    </section>
+  </main>
+
+  <footer>
+    <div class="target" id="target-chip">
+      <span class="grow" id="target-text">Цель не выбрана: выделите строки или поставьте курсор в метод.</span>
+      <button id="query-open" class="link hidden" title="Открыть окно запроса по фрагменту (Ctrl+Enter)">Запрос по фрагменту…</button>
+    </div>
+    <div class="row2">
+      <textarea id="comment" placeholder="Комментарий-задача к фрагменту (необязательно)…" title="Текст станет задачей в приложенном фрагменте. Ctrl+Enter — приложить"></textarea>
+      <button id="add" disabled title="Приложить фрагмент к следующему сообщению (Ctrl+Enter)">Добавить в чат</button>
+    </div>
+    <div class="status" id="status"></div>
+  </footer>
+</div>
+<div id="menu"></div>
+<div id="modal-root"></div>
+<!--PANEL_SCRIPT-->
+</body>
+</html>

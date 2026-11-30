@@ -1,0 +1,22 @@
+{
+  "name": "1c-explorer-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild main.mjs --bundle --platform=node --format=esm --target=node20 --outfile=server.bundle.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@lezer/highlight": "1.2.5",
+    "esbuild": "0.28.2"
+  },
+  "version": "0.4.5"
+}
