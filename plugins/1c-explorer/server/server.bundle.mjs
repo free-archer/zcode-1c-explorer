@@ -36825,6 +36825,10 @@ var QUERY_KEYWORDS = /* @__PURE__ */ new Set([
   "undefined"
 ]);
 var QUERY_START = /^\s*(?:выбрать|select)(?![\p{L}\p{N}_])/iu;
+var SIGN_PUNCT = /* @__PURE__ */ new Set(["(", ")", "[", "]", "{", "}"]);
+var OPERATOR_PUNCT = /* @__PURE__ */ new Set(["=", "<", ">", "+", "-", "*", "/"]);
+var ROUTINE_DECLARATION = /* @__PURE__ */ new Set(["\u043F\u0440\u043E\u0446\u0435\u0434\u0443\u0440\u0430", "\u0444\u0443\u043D\u043A\u0446\u0438\u044F", "procedure", "function"]);
+var NEW_KEYWORD = /* @__PURE__ */ new Set(["\u043D\u043E\u0432\u044B\u0439", "new"]);
 function createLexerState() {
   return { inString: false, inQuery: false };
 }
@@ -36836,10 +36840,27 @@ function isWordPart(ch) {
   if (ch === void 0) return false;
   return /[\p{L}\p{N}_]/u.test(ch);
 }
+function roleOfIdentifier(tokens, line, end, parenDepth) {
+  const prev = tokens[tokens.length - 1];
+  if (prev?.type === "preprocessor") return "plain";
+  if (prev?.type === "keyword" && ROUTINE_DECLARATION.has(line.slice(prev.start, prev.end).toLowerCase())) {
+    return "routine";
+  }
+  if (prev?.type === "keyword" && NEW_KEYWORD.has(line.slice(prev.start, prev.end).toLowerCase())) {
+    return "type";
+  }
+  if (prev?.type === "punct" && parenDepth === 0 && line.slice(prev.start, prev.end) === ":") {
+    return "type";
+  }
+  let next = end;
+  while (next < line.length && (line[next] === " " || line[next] === "	")) next += 1;
+  return line[next] === "(" ? "call" : "variable";
+}
 function lexLine(text, state = createLexerState()) {
   const tokens = [];
   const line = text.endsWith("\r") ? text.slice(0, -1) : text;
   let pos = 0;
+  let parenDepth = 0;
   if (state.inString) {
     const scanned = scanStringBody(line, 0);
     pushStringTokens(tokens, line, 0, scanned.end, state.inQuery, scanned.contentStart, scanned.contentEnd);
@@ -36909,18 +36930,21 @@ function lexLine(text, state = createLexerState()) {
       while (end < line.length && isWordPart(line[end])) end += 1;
       const word = line.slice(pos, end);
       const lower = word.toLowerCase();
-      const type = KEYWORDS.has(lower) ? "keyword" : OPERATOR_KEYWORDS.has(lower) ? "operatorKeyword" : "identifier";
+      const type = KEYWORDS.has(lower) ? "keyword" : OPERATOR_KEYWORDS.has(lower) ? "operatorKeyword" : roleOfIdentifier(tokens, line, end, parenDepth);
       tokens.push({ type, start: pos, end });
       pos = end;
       continue;
     }
     const two = line.slice(pos, pos + 2);
     if (two === "<>" || two === "<=" || two === ">=") {
-      tokens.push({ type: "punct", start: pos, end: pos + 2 });
+      tokens.push({ type: two === "<>" ? "sign" : "operator", start: pos, end: pos + 2 });
       pos += 2;
       continue;
     }
-    tokens.push({ type: "punct", start: pos, end: pos + 1 });
+    const punctType = SIGN_PUNCT.has(ch) ? "sign" : OPERATOR_PUNCT.has(ch) ? "operator" : "punct";
+    tokens.push({ type: punctType, start: pos, end: pos + 1 });
+    if (ch === "(") parenDepth += 1;
+    else if (ch === ")") parenDepth = Math.max(0, parenDepth - 1);
     pos += 1;
   }
   return { tokens, state };

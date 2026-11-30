@@ -1830,13 +1830,13 @@ async function showSettings() {
         enforcement.append(option);
       }
       const paletteLabel = document.createElement("label");
-      paletteLabel.textContent = "Подсветка синтаксиса";
+      paletteLabel.textContent = "Тема";
       const palette = document.createElement("select");
       for (const [value, label] of [
         ["zcode", "как в ZCode (тема приложения)"],
+        ["light", "VS Code Light+"],
         ["contrast", "контрастная"],
         ["vscode-dark", "VS Code Dark+"],
-        ["light", "светлая"],
       ]) {
         const option = document.createElement("option");
         option.value = value;

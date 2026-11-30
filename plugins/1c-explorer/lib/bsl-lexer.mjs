@@ -49,6 +49,17 @@ export const QUERY_KEYWORDS = new Set([
 
 const QUERY_START = /^\s*(?:выбрать|select)(?![\p{L}\p{N}_])/iu;
 
+// Знаки и операторы — две роли для подсветки. Знаки: "()", "[]", "{}", "<>".
+// Операторы: "=", "<", ">", "<=", ">=", "+", "-", "*", "/". Запятые, точки и
+// двоеточия остаются пунктуацией.
+const SIGN_PUNCT = new Set(["(", ")", "[", "]", "{", "}"]);
+const OPERATOR_PUNCT = new Set(["=", "<", ">", "+", "-", "*", "/"]);
+
+// Имена процедур/функций объявляются сразу после этих ключевых слов.
+const ROUTINE_DECLARATION = new Set(["процедура", "функция", "procedure", "function"]);
+// После Новый идёт имя типа, даже если за ним стоит "(".
+const NEW_KEYWORD = new Set(["новый", "new"]);
+
 // Состояние переносится через границу строки: незакрытая строка и запрос.
 export function createLexerState() {
   return { inString: false, inQuery: false };
@@ -64,12 +75,41 @@ function isWordPart(ch) {
   return /[\p{L}\p{N}_]/u.test(ch);
 }
 
+// Роль идентификатора только для подсветки; разбор структуры модуля идёт по
+// типам токенов и от ролей не зависит. Эвристики потоковые, по одной строке:
+//   routine  — имя сразу после Процедура/Функция;
+//   type     — после Новый или после ":" вне скобок (объявление переменной);
+//   call     — перед "(" (вызов метода);
+//   plain    — имя области сразу после #Область;
+//   variable — всё остальное.
+function roleOfIdentifier(tokens, line, end, parenDepth) {
+  const prev = tokens[tokens.length - 1];
+  if (prev?.type === "preprocessor") return "plain";
+  if (prev?.type === "keyword" && ROUTINE_DECLARATION.has(line.slice(prev.start, prev.end).toLowerCase())) {
+    return "routine";
+  }
+  if (prev?.type === "keyword" && NEW_KEYWORD.has(line.slice(prev.start, prev.end).toLowerCase())) {
+    return "type";
+  }
+  if (prev?.type === "punct" && parenDepth === 0 && line.slice(prev.start, prev.end) === ":") {
+    return "type";
+  }
+  let next = end;
+  while (next < line.length && (line[next] === " " || line[next] === "\t")) next += 1;
+  return line[next] === "(" ? "call" : "variable";
+}
+
 // Одна строка исходника → токены. Типы: comment, string, queryKeyword, date,
-// number, keyword, operatorKeyword, annotation, preprocessor, identifier, punct.
+// number, keyword, operatorKeyword, annotation, preprocessor, punct, operator,
+// sign, а также роли идентификаторов для подсветки: routine, type, call,
+// plain, variable.
 export function lexLine(text, state = createLexerState()) {
   const tokens = [];
   const line = text.endsWith("\r") ? text.slice(0, -1) : text;
   let pos = 0;
+  // Скобки нужны ролям: ":" на верхнем уровне — объявление типа, ":" внутри
+  // вызова — имя именованного аргумента.
+  let parenDepth = 0;
 
   if (state.inString) {
     const scanned = scanStringBody(line, 0);
@@ -154,7 +194,7 @@ export function lexLine(text, state = createLexerState()) {
         ? "keyword"
         : OPERATOR_KEYWORDS.has(lower)
           ? "operatorKeyword"
-          : "identifier";
+          : roleOfIdentifier(tokens, line, end, parenDepth);
       tokens.push({ type, start: pos, end });
       pos = end;
       continue;
@@ -162,11 +202,18 @@ export function lexLine(text, state = createLexerState()) {
 
     const two = line.slice(pos, pos + 2);
     if (two === "<>" || two === "<=" || two === ">=") {
-      tokens.push({ type: "punct", start: pos, end: pos + 2 });
+      tokens.push({ type: two === "<>" ? "sign" : "operator", start: pos, end: pos + 2 });
       pos += 2;
       continue;
     }
-    tokens.push({ type: "punct", start: pos, end: pos + 1 });
+    const punctType = SIGN_PUNCT.has(ch)
+      ? "sign"
+      : OPERATOR_PUNCT.has(ch)
+        ? "operator"
+        : "punct";
+    tokens.push({ type: punctType, start: pos, end: pos + 1 });
+    if (ch === "(") parenDepth += 1;
+    else if (ch === ")") parenDepth = Math.max(0, parenDepth - 1);
     pos += 1;
   }
 

@@ -33,16 +33,36 @@
     --bslx-removed: #e06c5d;
   }
   :root[data-theme="light"] {
-    --bslx-keyword: #1a54c8;
-    --bslx-string: #b3261e;
-    --bslx-number: #7a4f01;
+    --bslx-keyword: #14459c;
+    /* Операторы — оранжевые, знаки — красные. */
+    --bslx-operator: #c05621;
+    --bslx-sign: #c62828;
+    /* Строки, числа и даты — чёрные, как обычный текст. */
+    --bslx-string: #000000;
+    --bslx-number: #000000;
+    --bslx-date: #000000;
     --bslx-comment: #6b7280;
     --bslx-preprocessor: #7c3aed;
     --bslx-annotation: #0f766e;
     --bslx-punct: #444b55;
   }
-  /* Палитры: только цвета кода, фон и рамки остаются темой. */
+  /* Палитры — самодостаточные темы: задают и фон панели, и цвета кода.
+     «Как в ZCode» (по умолчанию) ничего не переопределяет и следует теме хоста. */
   :root.palette-contrast {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-soft: #f2f2f2;
+    --bg-elevated: #ffffff;
+    --fg: #000000;
+    --fg-soft: #333333;
+    --border: #000000;
+    --accent: #0040d0;
+    --bslx-bg: #ffffff;
+    --bslx-fg: #000000;
+    --bslx-muted: #333333;
+    --bslx-added: #1b5e20;
+    --bslx-modified: #0040d0;
+    --bslx-removed: #b00020;
     --bslx-keyword: #0040d0;
     --bslx-string: #a00000;
     --bslx-number: #6b3d00;
@@ -50,33 +70,77 @@
     --bslx-preprocessor: #6a0dad;
     --bslx-annotation: #00695c;
     --bslx-punct: #20242a;
-  }
-  :root.palette-contrast[data-theme="dark"] {
-    --bslx-keyword: #9ec1ff;
-    --bslx-string: #ff9a8c;
-    --bslx-number: #f2cf86;
-    --bslx-comment: #b0b7c3;
-    --bslx-preprocessor: #cbb2ff;
-    --bslx-annotation: #7ff0dc;
-    --bslx-punct: #dde3ec;
+    --bslx-operator: var(--bslx-punct);
+    --bslx-sign: var(--bslx-punct);
   }
   :root.palette-vscode-dark {
-    --bslx-keyword: #569cd6;
-    --bslx-string: #ce9178;
-    --bslx-number: #b5cea8;
-    --bslx-comment: #6a9955;
-    --bslx-preprocessor: #c586c0;
-    --bslx-annotation: #dcdcaa;
-    --bslx-punct: #d4d4d4;
+    color-scheme: dark;
+    --bg: #121314;
+    --bg-soft: #17191c;
+    --bg-elevated: #1b1e22;
+    --fg: #c9d1d9;
+    --fg-soft: #8b949e;
+    --border: #2b3038;
+    --accent: #58a6ff;
+    --bslx-bg: #121314;
+    --bslx-fg: #c9d1d9;
+    --bslx-muted: #8b949e;
+    --bslx-accent: #58a6ff;
+    --bslx-added: #5cb85c;
+    --bslx-modified: #6ea8ff;
+    --bslx-removed: #e06c5d;
+    --bslx-keyword: #c586c0;
+    --bslx-string: #a5d6ff;
+    --bslx-number: #79c0ff;
+    --bslx-date: #79c0ff;
+    --bslx-comment: #8b949e;
+    --bslx-preprocessor: #4ec9b0;
+    --bslx-annotation: #c586c0;
+    --bslx-punct: #c9d1d9;
+    --bslx-operator: #ffa657;
+    --bslx-sign: #ffa657;
+    /* Переменные — обычным цветом текста, без оранжевого. */
+    --bslx-call: #dcdcaa;
+    --bslx-routine: #d2a8ff;
+    --bslx-type: #4ec9b0;
+    --bslx-comment-font: normal;
+    --bslx-preprocessor-font: normal;
+    --bslx-control-weight: 400;
   }
   :root.palette-light {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-soft: #f5f6f8;
+    --bg-elevated: #ffffff;
+    --fg: #1c1f24;
+    --fg-soft: #5b6472;
+    --border: #d8dce3;
+    --accent: #2f6fdb;
+    --bslx-bg: #ffffff;
+    --bslx-fg: #1c1f24;
+    --bslx-muted: #5b6472;
+    --bslx-added: #2e7d32;
+    --bslx-modified: #2f6fdb;
+    --bslx-removed: #c0392b;
     --bslx-keyword: #0000ff;
-    --bslx-string: #a31515;
-    --bslx-number: #098658;
+    /* Как в светлой теме: строки и цифры чёрные, знаки красные,
+       операторы оранжевые. */
+    --bslx-string: #000000;
+    --bslx-number: #000000;
+    --bslx-date: #000000;
     --bslx-comment: #008000;
     --bslx-preprocessor: #af00db;
     --bslx-annotation: #267f99;
     --bslx-punct: #333333;
+    --bslx-operator: #c05621;
+    --bslx-sign: #c62828;
+    --bslx-variable: #001080;
+    --bslx-call: #795e26;
+    --bslx-routine: #795e26;
+    --bslx-type: #267f99;
+    --bslx-comment-font: normal;
+    --bslx-preprocessor-font: normal;
+    --bslx-control-weight: 400;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }

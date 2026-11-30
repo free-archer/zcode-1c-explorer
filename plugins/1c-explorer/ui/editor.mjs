@@ -35,11 +35,26 @@ const TOKEN_TAG = {
   annotation: "annotation",
   preprocessor: "meta",
   punct: "punctuation",
-  identifier: null,
+  operator: "bslOperator",
+  sign: "bslSign",
+  routine: "bslRoutine",
+  call: "bslCall",
+  type: "bslType",
+  variable: "bslVariable",
+  plain: null,
 };
 
 export const bslLanguage = StreamLanguage.define({
   name: "bsl",
+  // Роли идентификаторов из лексера: имя объявления, вызов, тип, переменная.
+  tokenTable: {
+    bslRoutine: tags.definition(tags.variableName),
+    bslCall: tags.function(tags.variableName),
+    bslType: tags.typeName,
+    bslVariable: tags.variableName,
+    bslOperator: tags.operator,
+    bslSign: tags.bracket,
+  },
   startState: () => ({ lex: { inString: false }, tokens: null, index: 0 }),
   copyState: (state) => ({ lex: { ...state.lex }, tokens: state.tokens, index: state.index }),
   token(stream, state) {
@@ -69,19 +84,26 @@ export const bslLanguage = StreamLanguage.define({
 });
 
 // Цвета — только через --bslx-*: палитра zcode ничего не переопределяет и
-// следует теме хоста, остальные пресеты задают лишь цвета кода.
+// следует теме хоста, остальные пресеты задают лишь цвета кода. Курсив и
+// начертание тоже переменные: светлые и тёмные пресеты различаются.
 export const bslHighlightStyle = HighlightStyle.define([
-  { tag: tags.lineComment, color: "var(--bslx-comment, var(--color-text-secondary, #6b7280))", fontStyle: "italic" },
-  { tag: tags.comment, color: "var(--bslx-comment, var(--color-text-secondary, #6b7280))", fontStyle: "italic" },
+  { tag: tags.lineComment, color: "var(--bslx-comment, var(--color-text-secondary, #6b7280))", fontStyle: "var(--bslx-comment-font, italic)" },
+  { tag: tags.comment, color: "var(--bslx-comment, var(--color-text-secondary, #6b7280))", fontStyle: "var(--bslx-comment-font, italic)" },
   { tag: tags.string, color: "var(--bslx-string, #b3261e)" },
   { tag: tags.atom, color: "var(--bslx-date, #7c3aed)" },
   { tag: tags.number, color: "var(--bslx-number, #7a4f01)" },
   { tag: tags.keyword, color: "var(--bslx-keyword, #1a54c8)" },
-  { tag: tags.controlKeyword, color: "var(--bslx-keyword, #1a54c8)", fontWeight: "600" },
+  { tag: tags.controlKeyword, color: "var(--bslx-keyword, #1a54c8)", fontWeight: "var(--bslx-control-weight, 600)" },
   { tag: tags.operatorKeyword, color: "var(--bslx-keyword, #1a54c8)" },
   { tag: tags.annotation, color: "var(--bslx-annotation, #0f766e)" },
-  { tag: tags.meta, color: "var(--bslx-preprocessor, #7c3aed)", fontStyle: "italic" },
+  { tag: tags.meta, color: "var(--bslx-preprocessor, #7c3aed)", fontStyle: "var(--bslx-preprocessor-font, italic)" },
   { tag: tags.punctuation, color: "var(--bslx-punct, var(--color-text-secondary, #444b55))" },
+  { tag: tags.operator, color: "var(--bslx-operator, var(--bslx-punct, var(--color-text-secondary, #444b55)))" },
+  { tag: tags.bracket, color: "var(--bslx-sign, var(--bslx-punct, var(--color-text-secondary, #444b55)))" },
+  { tag: tags.variableName, color: "var(--bslx-variable, var(--bslx-fg, var(--color-text-primary, #1c1f24)))" },
+  { tag: tags.function(tags.variableName), color: "var(--bslx-call, var(--bslx-fg, var(--color-text-primary, #1c1f24)))" },
+  { tag: tags.definition(tags.variableName), color: "var(--bslx-routine, var(--bslx-fg, var(--color-text-primary, #1c1f24)))" },
+  { tag: tags.typeName, color: "var(--bslx-type, var(--bslx-fg, var(--color-text-primary, #1c1f24)))" },
 ]);
 
 const outlineCache = new WeakMap();
