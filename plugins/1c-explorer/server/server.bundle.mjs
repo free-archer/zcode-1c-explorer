@@ -38076,7 +38076,15 @@ function findDefinition(roots, chain) {
 }
 
 // ../lib/bsl-context.mjs
-var ENFORCEMENT = { strict: "strict", soft: "soft" };
+var ENFORCEMENT = { strict: "strict", soft: "soft", free: "free" };
+var ENFORCEMENT_LABEL = {
+  [ENFORCEMENT.strict]: "\u0441\u0442\u0440\u043E\u0433\u0438\u0439 \u0440\u0435\u0436\u0438\u043C",
+  [ENFORCEMENT.soft]: "\u043C\u044F\u0433\u043A\u0438\u0439 \u0440\u0435\u0436\u0438\u043C",
+  [ENFORCEMENT.free]: "\u0431\u0435\u0437 \u0433\u0440\u0430\u043D\u0438\u0446"
+};
+function isEnforcement(value) {
+  return Object.values(ENFORCEMENT).includes(value);
+}
 function fingerprint(text) {
   let a = 2166136261;
   let b = 16777619 ^ 1542469173;
@@ -38305,8 +38313,8 @@ function normalizeConfig(raw, { allowUnknown = false } = {}) {
     }
   }
   const enforcement = value.enforcement === void 0 ? DEFAULT_CONFIG.enforcement : value.enforcement;
-  if (enforcement !== ENFORCEMENT.strict && enforcement !== ENFORCEMENT.soft) {
-    if (!allowUnknown) throw new Error(`1c-explorer: config.enforcement \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C "${ENFORCEMENT.strict}" \u0438\u043B\u0438 "${ENFORCEMENT.soft}"`);
+  if (!isEnforcement(enforcement)) {
+    if (!allowUnknown) throw new Error(`1c-explorer: config.enforcement \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C "${ENFORCEMENT.strict}", "${ENFORCEMENT.soft}" \u0438\u043B\u0438 "${ENFORCEMENT.free}"`);
   }
   const palette = value.palette === void 0 ? DEFAULT_CONFIG.palette : value.palette;
   if (!PALETTES.includes(palette) && !allowUnknown) {
@@ -38891,7 +38899,7 @@ server.registerTool(
   "bsl_edit",
   {
     title: "\u041F\u0440\u0430\u0432\u043A\u0430 \u043C\u043E\u0434\u0443\u043B\u044F \u0432\u043D\u0443\u0442\u0440\u0438 \u0446\u0435\u043B\u0438",
-    description: "\u041F\u0440\u0430\u0432\u043A\u0430 BSL \u0441\u0442\u0440\u043E\u0433\u043E \u0432\u043D\u0443\u0442\u0440\u0438 \u0446\u0435\u043B\u0435\u0432\u043E\u0433\u043E \u0444\u0440\u0430\u0433\u043C\u0435\u043D\u0442\u0430. old_string \u043E\u0431\u044F\u0437\u0430\u043D \u0432\u0441\u0442\u0440\u0435\u0442\u0438\u0442\u044C\u0441\u044F \u0440\u043E\u0432\u043D\u043E \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u0432\u043D\u0443\u0442\u0440\u0438 \u0446\u0435\u043B\u0438 (method \u0438\u043B\u0438 startLine/endLine), \u0437\u0430\u043C\u0435\u043D\u0430 \u043D\u0435 \u0432\u044B\u0445\u043E\u0434\u0438\u0442 \u0437\u0430 \u0446\u0435\u043B\u044C, \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430 \u043C\u043E\u0434\u0443\u043B\u044F (\u043C\u0435\u0442\u043E\u0434\u044B, \u043E\u0431\u043B\u0430\u0441\u0442\u0438, \u041A\u043E\u043D\u0435\u0446\u041F\u0440\u043E\u0446\u0435\u0434\u0443\u0440\u044B) \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u0442\u0441\u044F \u0434\u043E \u0437\u0430\u043F\u0438\u0441\u0438, BOM \u0438 EOL \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F. \u041F\u0440\u0438 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u043F\u0430\u043D\u0435\u043B\u0438 \u0446\u0435\u043B\u044C \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u0448\u0438\u0440\u0435 \u043D\u0435\u0451. expect_version \u2014 \u0432\u0435\u0440\u0441\u0438\u044F \u0438\u0437 bsl_read: \u0435\u0441\u043B\u0438 \u0444\u0440\u0430\u0433\u043C\u0435\u043D\u0442 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F, \u043F\u0440\u0430\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u044F\u0435\u0442\u0441\u044F.",
+    description: "\u041F\u0440\u0430\u0432\u043A\u0430 BSL \u0441\u0442\u0440\u043E\u0433\u043E \u0432\u043D\u0443\u0442\u0440\u0438 \u0446\u0435\u043B\u0435\u0432\u043E\u0433\u043E \u0444\u0440\u0430\u0433\u043C\u0435\u043D\u0442\u0430. old_string \u043E\u0431\u044F\u0437\u0430\u043D \u0432\u0441\u0442\u0440\u0435\u0442\u0438\u0442\u044C\u0441\u044F \u0440\u043E\u0432\u043D\u043E \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u0432\u043D\u0443\u0442\u0440\u0438 \u0446\u0435\u043B\u0438 (method \u0438\u043B\u0438 startLine/endLine), \u0437\u0430\u043C\u0435\u043D\u0430 \u043D\u0435 \u0432\u044B\u0445\u043E\u0434\u0438\u0442 \u0437\u0430 \u0446\u0435\u043B\u044C, \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430 \u043C\u043E\u0434\u0443\u043B\u044F (\u043C\u0435\u0442\u043E\u0434\u044B, \u043E\u0431\u043B\u0430\u0441\u0442\u0438, \u041A\u043E\u043D\u0435\u0446\u041F\u0440\u043E\u0446\u0435\u0434\u0443\u0440\u044B) \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u0442\u0441\u044F \u0434\u043E \u0437\u0430\u043F\u0438\u0441\u0438, BOM \u0438 EOL \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F. \u041F\u0440\u0438 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u043F\u0430\u043D\u0435\u043B\u0438 \u0432 \u0440\u0435\u0436\u0438\u043C\u0435 strict \u0446\u0435\u043B\u044C \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u0448\u0438\u0440\u0435 \u043D\u0435\u0451; \u0432 \u0440\u0435\u0436\u0438\u043C\u0435 soft \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D, \u0432 free \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u043D\u0435 \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0438\u0432\u0430\u0435\u0442 \u0446\u0435\u043B\u044C. expect_version \u2014 \u0432\u0435\u0440\u0441\u0438\u044F \u0438\u0437 bsl_read: \u0435\u0441\u043B\u0438 \u0444\u0440\u0430\u0433\u043C\u0435\u043D\u0442 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F, \u043F\u0440\u0430\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u044F\u0435\u0442\u0441\u044F.",
     inputSchema: {
       path: external_exports.string().describe("\u041F\u0443\u0442\u044C \u043C\u043E\u0434\u0443\u043B\u044F"),
       method: external_exports.string().optional().describe("\u0418\u043C\u044F \u043C\u0435\u0442\u043E\u0434\u0430 \u2014 \u0446\u0435\u043B\u044C \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u043C\u0435\u0442\u043E\u0434\u043E\u043C \u0446\u0435\u043B\u0438\u043A\u043E\u043C"),
@@ -38904,9 +38912,6 @@ server.registerTool(
     }
   },
   wrap(async (args) => {
-    if (configNow().enforcement === "soft") {
-      throw new EditGuardError("ENFORCEMENT_SOFT", "\u0440\u0435\u0436\u0438\u043C soft: bsl_edit \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D, \u043F\u0440\u0430\u0432\u043A\u0438 \u2014 \u0448\u0442\u0430\u0442\u043D\u044B\u043C Edit \u0432 \u0433\u0440\u0430\u043D\u0438\u0446\u0430\u0445 \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B\u0430");
-    }
     const file2 = assertModule(resolveFile(args.root === void 0 ? rootsNow() : [rootOf(args.root)], args.path));
     const doc = readDocument(file2);
     let startLine = args.startLine;
@@ -38925,7 +38930,13 @@ server.registerTool(
     if (startLine === void 0 || endLine === void 0) {
       throw new EditGuardError("TARGET_REQUIRED", "\u0443\u043A\u0430\u0436\u0438 method \u0438\u043B\u0438 startLine/endLine \u2014 \u043F\u0440\u0430\u0432\u043A\u0430 \u0431\u0435\u0437 \u0446\u0435\u043B\u0438 \u0437\u0430\u043F\u0440\u0435\u0449\u0435\u043D\u0430");
     }
-    const scopes = readActiveScopes(SCOPE_CWD);
+    const activeScopes = readActiveScopes(SCOPE_CWD);
+    const fileScope = activeScopes.find((scope) => sameFile(scope.file, file2.absolute));
+    const enforcement = fileScope?.enforcement ?? configNow().enforcement;
+    if (enforcement === ENFORCEMENT.soft) {
+      throw new EditGuardError("ENFORCEMENT_SOFT", "\u0440\u0435\u0436\u0438\u043C soft: bsl_edit \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D, \u043F\u0440\u0430\u0432\u043A\u0438 \u2014 \u0448\u0442\u0430\u0442\u043D\u044B\u043C Edit \u0432 \u0433\u0440\u0430\u043D\u0438\u0446\u0430\u0445 \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B\u0430");
+    }
+    const scopes = enforcement === ENFORCEMENT.free ? [] : activeScopes;
     if (scopes.length > 0) {
       const fileScopes = scopes.filter((scope) => sameFile(scope.file, file2.absolute));
       if (fileScopes.length === 0) {
@@ -38959,8 +38970,8 @@ server.registerTool(
       expectVersion: typeof args.expect_version === "string" && args.expect_version !== "" ? args.expect_version : null
     });
     const written = writeDocument(file2, result.text, doc);
-    if (scopes.length > 0) {
-      const updated = scopes.map((scope) => {
+    if (activeScopes.length > 0) {
+      const updated = activeScopes.map((scope) => {
         if (!sameFile(scope.file, file2.absolute)) return scope;
         const shifted = shiftScope(scope, startLine, endLine, result.lineDelta);
         return { ...shifted, revision: written.hash };
@@ -39246,7 +39257,7 @@ server.registerTool(
   "app_config_set",
   {
     title: "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u043A\u043E\u043D\u0444\u0438\u0433",
-    description: "\u0412\u043D\u0443\u0442\u0440\u0435\u043D\u043D\u0438\u0439 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442 \u043F\u0430\u043D\u0435\u043B\u0438: \u043A\u043E\u0440\u043D\u0438, \u0440\u0435\u0436\u0438\u043C strict/soft, \u043F\u0430\u043B\u0438\u0442\u0440\u0430. \u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435 \u2014 \u043E\u0448\u0438\u0431\u043A\u0430.",
+    description: "\u0412\u043D\u0443\u0442\u0440\u0435\u043D\u043D\u0438\u0439 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442 \u043F\u0430\u043D\u0435\u043B\u0438: \u043A\u043E\u0440\u043D\u0438, \u0440\u0435\u0436\u0438\u043C \u0441\u0442\u0440\u043E\u0433\u0438\u0439/\u043C\u044F\u0433\u043A\u0438\u0439/\u0431\u0435\u0437 \u0433\u0440\u0430\u043D\u0438\u0446, \u043F\u0430\u043B\u0438\u0442\u0440\u0430. \u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435 \u2014 \u043E\u0448\u0438\u0431\u043A\u0430.",
     inputSchema: {
       config: external_exports.object({
         roots: external_exports.array(external_exports.string()).optional(),
@@ -39289,13 +39300,18 @@ server.registerTool(
       exported: external_exports.boolean().optional(),
       selectedText: external_exports.string().optional(),
       comment: external_exports.string().optional(),
-      fingerprint: external_exports.string().optional()
+      fingerprint: external_exports.string().optional(),
+      enforcement: external_exports.string().optional().describe("\u0420\u0435\u0436\u0438\u043C \u044D\u0442\u043E\u0433\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u0430: strict, soft \u0438\u043B\u0438 free")
     }
   },
   wrap(async (args) => {
     const base = rootOf(args.root);
     const file2 = assertModule(resolveInRoot(base, args.path));
     const doc = readDocument(file2);
+    const enforcement = args.enforcement === void 0 ? configNow().enforcement : args.enforcement;
+    if (!isEnforcement(enforcement)) {
+      throw new EditGuardError("ARGUMENT_INVALID", `\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0439 \u0440\u0435\u0436\u0438\u043C \xAB${enforcement}\xBB: \u043E\u0436\u0438\u0434\u0430\u0435\u0442\u0441\u044F strict, soft \u0438\u043B\u0438 free`);
+    }
     let from = Math.min(args.startLine, args.endLine);
     let to = Math.max(args.startLine, args.endLine);
     let mode = args.mode ?? "selection";
@@ -39334,6 +39350,7 @@ server.registerTool(
       selectedText: String(args.selectedText ?? targetText).slice(0, 1e5),
       revision: doc.hash,
       fingerprint: typeof args.fingerprint === "string" && args.fingerprint !== "" ? args.fingerprint : fingerprint(targetText),
+      enforcement,
       exists: true
     };
     writeState(SCOPE_CWD, [scope], { source: "panel" });

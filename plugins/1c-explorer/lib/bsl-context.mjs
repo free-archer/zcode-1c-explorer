@@ -4,7 +4,23 @@
 //   2. секция промпта — короткие реплики («добавь проверку здесь») не теряют адрес;
 //   3. описание инструмента bsl_edit говорит те же границы.
 
-export const ENFORCEMENT = { strict: "strict", soft: "soft" };
+export const ENFORCEMENT = { strict: "strict", soft: "soft", free: "free" };
+
+// Подписи для панели и протокола. free — «режим контекста»: в чат уходит
+// только фрагмент кода и задача, без правил правки.
+export const ENFORCEMENT_LABEL = {
+  [ENFORCEMENT.strict]: "строгий режим",
+  [ENFORCEMENT.soft]: "мягкий режим",
+  [ENFORCEMENT.free]: "без границ",
+};
+
+export function enforcementLabel(value) {
+  return ENFORCEMENT_LABEL[value] ?? String(value);
+}
+
+export function isEnforcement(value) {
+  return Object.values(ENFORCEMENT).includes(value);
+}
 
 // Стабильный отпечаток содержимого (две FNV-1a с разными смещениями).
 // Не криптография: ответ на «изменился ли этот фрагмент», дешёвый в браузере и Node.
@@ -59,33 +75,43 @@ export function describeTarget(target) {
 }
 
 // Сообщение, которое уходит в чат: пользователь видит его в истории ровно в
-// том виде, в каком его получила модель.
+// том виде, в каком его получила модель. В free — только адрес фрагмента,
+// код и задача: никаких правил правки.
 export function renderPromptMessage(target, { task, enforcement = ENFORCEMENT.strict, rootLabel = "" } = {}) {
   const lines = target.endLine - target.startLine + 1;
-  const mode = enforcement === ENFORCEMENT.strict
-    ? "ТОЛЬКО ЭТОТ УЧАСТОК — правки вне диапазона запрещены"
-    : "ТОЛЬКО ЭТОТ УЧАСТОК — правки вне диапазона не делать";
+  const free = enforcement === ENFORCEMENT.free;
+  const taskText = String(task ?? "").trim() || "без дополнительного комментария";
   const header = [
-    "[1c-explorer] цель правки",
+    free ? "[1c-explorer] фрагмент кода" : "[1c-explorer] цель правки",
     `файл: ${target.path}${rootLabel === "" ? "" : ` (корень: ${rootLabel})`}`,
     target.method === null ? null : `метод: ${describeTarget(target)}`,
     `диапазон: ${formatRange(target)} (${lines} стр., ${target.code.length} симв.)`,
-    `режим: ${mode}`,
-    `версия цели: ${target.fingerprint}`,
   ].filter((line) => line !== null);
 
-  const editRule = enforcement === ENFORCEMENT.strict
-    ? `1. Меняй только код внутри ${formatRange(target)} в указанном файле, через bsl_edit.`
-    : `1. Меняй только код внутри ${formatRange(target)} в указанном файле (штатным edit); bsl_edit в этом режиме недоступен.`;
+  if (!free) {
+    const mode = enforcement === ENFORCEMENT.strict
+      ? "ТОЛЬКО ЭТОТ УЧАСТОК — правки вне диапазона запрещены"
+      : "ТОЛЬКО ЭТОТ УЧАСТОК — правки вне диапазона не делать";
+    header.push(`режим: ${mode}`, `версия цели: ${target.fingerprint}`);
+  }
 
-  return [
+  const body = [
     ...header,
     "",
     "```bsl",
     target.code,
     "```",
     "",
-    `Задача: ${String(task ?? "").trim() || "без дополнительного комментария"}`,
+    `Задача: ${taskText}`,
+  ];
+  if (free) return body.join("\n");
+
+  const editRule = enforcement === ENFORCEMENT.strict
+    ? `1. Меняй только код внутри ${formatRange(target)} в указанном файле, через bsl_edit.`
+    : `1. Меняй только код внутри ${formatRange(target)} в указанном файле (штатным edit); bsl_edit в этом режиме недоступен.`;
+
+  return [
+    ...body,
     "",
     "Правила работы:",
     editRule,
@@ -97,13 +123,16 @@ export function renderPromptMessage(target, { task, enforcement = ENFORCEMENT.st
 
 // Секция промпта: живёт, пока пользователь не приложил новый фрагмент.
 export function renderFocusSection(target, { enforcement = ENFORCEMENT.strict, updatedAt = "" } = {}) {
+  const mode = enforcement === ENFORCEMENT.free
+    ? "без границ"
+    : enforcement === ENFORCEMENT.soft ? "мягкий режим" : "точная правка";
   return [
     "### Текущая цель 1C Explorer (1c-explorer)",
     `Активный файл: ${target.path}`,
     target.method === null
       ? `Цель: ${target.kind === "file" ? "весь файл" : "выделенный фрагмент"}, ${formatRange(target)}`
       : `Активный метод: ${target.method}${target.directives.length > 0 ? ` (${target.directives.join(", ")})` : ""}, ${formatRange(target)}`,
-    `Режим: точная правка (${enforcement}). Версия цели: ${target.fingerprint}.${updatedAt === "" ? "" : ` Обновлено: ${updatedAt}.`}`,
+    `Режим: ${mode} (${enforcement}). Версия цели: ${target.fingerprint}.${updatedAt === "" ? "" : ` Обновлено: ${updatedAt}.`}`,
     "Если пользователь говорит «здесь», «в этом методе», «этот участок» — он имеет в виду именно эту цель.",
   ].join("\n");
 }
@@ -114,5 +143,8 @@ export function renderTargetBrief(target, { enforcement = ENFORCEMENT.strict, up
     ? target.kind === "file" ? "весь файл" : "выделение"
     : `метод ${target.method}`;
   const lines = formatRange(target);
-  return `[1c-explorer] Сейчас привязано к: ${target.path}, ${what}, ${lines}, режим ${enforcement}${updatedAt === "" ? "" : `, обновлено ${updatedAt}`}. Если реплика пользователя говорит «здесь», «в этом методе», «этот участок» — речь об этой цели. Правки — только в этом диапазоне.`;
+  const tail = enforcement === ENFORCEMENT.free
+    ? "Ограничений на правки нет."
+    : "Правки — только в этом диапазоне.";
+  return `[1c-explorer] Сейчас привязано к: ${target.path}, ${what}, ${lines}, режим ${enforcement}${updatedAt === "" ? "" : `, обновлено ${updatedAt}`}. Если реплика пользователя говорит «здесь», «в этом методе», «этот участок» — речь об этой цели. ${tail}`;
 }

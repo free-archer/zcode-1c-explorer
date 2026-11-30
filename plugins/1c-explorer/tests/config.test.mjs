@@ -16,6 +16,10 @@ test("неизвестный режим и палитра — ошибка", () 
   assert.throws(() => normalizeConfig({ palette: "solarized" }), /palette/);
 });
 
+test("free — допустимый режим", () => {
+  assert.equal(normalizeConfig({ enforcement: "free" }).enforcement, "free");
+});
+
 test("корни нормализуются и не дублируются", () => {
   const config = normalizeConfig({ roots: ["/a/b/", "/a/b", "/c"] });
   assert.deepEqual(config.roots, ["/a/b", "/c"]);

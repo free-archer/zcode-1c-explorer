@@ -21,7 +21,7 @@ import {
   numberedSlice, readDocument, resolveFile, resolveInRoot, rootDescriptors, rootsFor, searchCodebase,
   searchObjects, writeDocument,
 } from "../lib/codebase.mjs";
-import { fingerprint } from "../lib/bsl-context.mjs";
+import { ENFORCEMENT, fingerprint, isEnforcement } from "../lib/bsl-context.mjs";
 import { findMethod, methodAtLine, parseOutline, sliceLines } from "../lib/bsl-outline.mjs";
 import { EditGuardError, applyGuardedEdit } from "../lib/guarded-edit.mjs";
 import { loadConfig, normalizeConfig, saveConfig } from "../lib/config.mjs";
@@ -278,7 +278,8 @@ server.registerTool(
     title: "Правка модуля внутри цели",
     description: "Правка BSL строго внутри целевого фрагмента. old_string обязан встретиться ровно один раз внутри цели "
       + "(method или startLine/endLine), замена не выходит за цель, структура модуля (методы, области, КонецПроцедуры) "
-      + "проверяется до записи, BOM и EOL сохраняются. При активной области панели цель не может быть шире неё. "
+      + "проверяется до записи, BOM и EOL сохраняются. При активной области панели в режиме strict цель не может быть шире неё; "
+      + "в режиме soft инструмент недоступен, в free область не ограничивает цель. "
       + "expect_version — версия из bsl_read: если фрагмент изменился, правка отклоняется.",
     inputSchema: {
       path: z.string().describe("Путь модуля"),
@@ -292,9 +293,6 @@ server.registerTool(
     },
   },
   wrap(async (args) => {
-    if (configNow().enforcement === "soft") {
-      throw new EditGuardError("ENFORCEMENT_SOFT", "режим soft: bsl_edit недоступен, правки — штатным Edit в границах протокола");
-    }
     const file = assertModule(resolveFile(args.root === undefined ? rootsNow() : [rootOf(args.root)], args.path));
     const doc = readDocument(file);
     let startLine = args.startLine;
@@ -314,9 +312,16 @@ server.registerTool(
       throw new EditGuardError("TARGET_REQUIRED", "укажи method или startLine/endLine — правка без цели запрещена");
     }
 
-    // Активная область панели — верхняя граница цели. Иначе модель может
-    // «расширить» цель и обойти выбор пользователя, оставаясь внутри bsl_edit.
-    const scopes = readActiveScopes(SCOPE_CWD);
+    // Активная область панели помнит режим, выбранный в диалоге запроса:
+    // в strict она — верхняя граница цели, в soft инструмент запрещён,
+    // в free границ нет (область нужна только для адресации реплик).
+    const activeScopes = readActiveScopes(SCOPE_CWD);
+    const fileScope = activeScopes.find((scope) => sameFile(scope.file, file.absolute));
+    const enforcement = fileScope?.enforcement ?? configNow().enforcement;
+    if (enforcement === ENFORCEMENT.soft) {
+      throw new EditGuardError("ENFORCEMENT_SOFT", "режим soft: bsl_edit недоступен, правки — штатным Edit в границах протокола");
+    }
+    const scopes = enforcement === ENFORCEMENT.free ? [] : activeScopes;
     if (scopes.length > 0) {
       const fileScopes = scopes.filter((scope) => sameFile(scope.file, file.absolute));
       if (fileScopes.length === 0) {
@@ -356,8 +361,8 @@ server.registerTool(
     const written = writeDocument(file, result.text, doc);
 
     // MCP-вызов не проходит через PostToolUse, поэтому сдвиг области делаем здесь.
-    if (scopes.length > 0) {
-      const updated = scopes.map((scope) => {
+    if (activeScopes.length > 0) {
+      const updated = activeScopes.map((scope) => {
         if (!sameFile(scope.file, file.absolute)) return scope;
         const shifted = shiftScope(scope, startLine, endLine, result.lineDelta);
         return { ...shifted, revision: written.hash };
@@ -656,7 +661,7 @@ server.registerTool(
   "app_config_set",
   {
     title: "Изменить конфиг",
-    description: "Внутренний инструмент панели: корни, режим strict/soft, палитра. Неизвестное значение — ошибка.",
+    description: "Внутренний инструмент панели: корни, режим строгий/мягкий/без границ, палитра. Неизвестное значение — ошибка.",
     inputSchema: {
       config: z.object({
         roots: z.array(z.string()).optional(),
@@ -701,12 +706,17 @@ server.registerTool(
       selectedText: z.string().optional(),
       comment: z.string().optional(),
       fingerprint: z.string().optional(),
+      enforcement: z.string().optional().describe("Режим этого запроса: strict, soft или free"),
     },
   },
   wrap(async (args) => {
     const base = rootOf(args.root);
     const file = assertModule(resolveInRoot(base, args.path));
     const doc = readDocument(file);
+    const enforcement = args.enforcement === undefined ? configNow().enforcement : args.enforcement;
+    if (!isEnforcement(enforcement)) {
+      throw new EditGuardError("ARGUMENT_INVALID", `неизвестный режим «${enforcement}»: ожидается strict, soft или free`);
+    }
     let from = Math.min(args.startLine, args.endLine);
     let to = Math.max(args.startLine, args.endLine);
     let mode = args.mode ?? "selection";
@@ -750,6 +760,7 @@ server.registerTool(
       selectedText: String(args.selectedText ?? targetText).slice(0, 100000),
       revision: doc.hash,
       fingerprint: typeof args.fingerprint === "string" && args.fingerprint !== "" ? args.fingerprint : fingerprint(targetText),
+      enforcement,
       exists: true,
     };
     writeState(SCOPE_CWD, [scope], { source: "panel" });

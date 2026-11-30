@@ -3,7 +3,7 @@ import {
   applyDiffMarks, createEditor, currentSelection, editorOutline, editorText, placeCaret,
   resetEditorText, restoreEditorPosition, selectLines,
 } from "./editor.mjs";
-import { fingerprint, renderPromptMessage } from "../lib/bsl-context.mjs";
+import { ENFORCEMENT, enforcementLabel, fingerprint, renderPromptMessage } from "../lib/bsl-context.mjs";
 import { diffLines, diffRows, lineDiff, lineMarks, quickDiffSummary } from "../lib/bsl-diff.mjs";
 import { describeDefinitionMiss, parseCallee } from "../lib/bsl-navigation.mjs";
 import { methodAtLine, parseOutline } from "../lib/bsl-outline.mjs";
@@ -936,6 +936,7 @@ async function addToChat(options = {}) {
   }
   const comment = String(options.comment ?? ui.comment.value).trim();
   const task = comment;
+  const enforcement = options.enforcement ?? state.config.enforcement;
   const text = editorText(state.editor);
   const lines = text.split("\n");
   const code = lines.slice(target.startLine - 1, target.endLine).join("\n");
@@ -960,6 +961,7 @@ async function addToChat(options = {}) {
       selectedText: code.slice(0, 4000),
       comment,
       fingerprint: fp,
+      enforcement,
     });
     const scopePath = scope.path ?? scope.display;
     const promptTarget = {
@@ -978,7 +980,7 @@ async function addToChat(options = {}) {
     const rootNote = state.roots.length > 1 ? rootLabel() : "";
     let prompt = renderPromptMessage(promptTarget, {
       task,
-      enforcement: state.config.enforcement,
+      enforcement,
       rootLabel: rootNote,
     });
     if (state.dirty) {
@@ -995,11 +997,12 @@ async function addToChat(options = {}) {
         method: scope.method,
         revision: state.file.hash,
         fingerprint: fp,
+        enforcement,
       },
     });
     ui.comment.value = "";
     const range = `L${scope.startLine}–${scope.endLine}`;
-    setStatus(`Фрагмент приложен к следующему сообщению: ${scopePath} ${range}`);
+    setStatus(`Фрагмент приложен к следующему сообщению: ${scopePath} ${range}, ${enforcementLabel(enforcement)}`);
     scheduleViewState();
     return true;
   } catch (error) {
@@ -1031,15 +1034,34 @@ function openQueryDialog() {
     setStatus(target.error, true);
     return;
   }
-  const strict = state.config.enforcement === "strict";
+  // Режим — свойство этого запроса: по умолчанию берётся из настроек,
+  // в диалоге переключается чипом. В free в чат уходит только фрагмент,
+  // адрес и задача — без правил правки.
+  const modes = [ENFORCEMENT.strict, ENFORCEMENT.soft, ENFORCEMENT.free];
+  let mode = modes.includes(state.config.enforcement) ? state.config.enforcement : ENFORCEMENT.strict;
+  let modeChip = null;
   let area = null;
   let modal = null;
   let attachButton = null;
 
+  const syncModeChip = () => {
+    if (!modeChip) return;
+    modeChip.textContent = `${enforcementLabel(mode)} ▾`;
+    modeChip.title = mode === ENFORCEMENT.free
+      ? "Фрагмент уходит как контекст, ограничений на правки нет. Нажмите, чтобы сменить режим"
+      : mode === ENFORCEMENT.soft
+        ? "Границы держатся протоколом, правки штатным Edit. Нажмите, чтобы сменить режим"
+        : "Правки вне диапазона запрещены. Нажмите, чтобы сменить режим";
+  };
+  const cycleMode = () => {
+    mode = modes[(modes.indexOf(mode) + 1) % modes.length];
+    syncModeChip();
+  };
+
   const run = async () => {
     if (state.adding || !area) return;
     attachButton.disabled = true;
-    const ok = await addToChat({ comment: area.value, target });
+    const ok = await addToChat({ comment: area.value, target, enforcement: mode });
     if (ok) {
       modal.close();
       return;
@@ -1053,17 +1075,21 @@ function openQueryDialog() {
     body: (body) => {
       const chips = document.createElement("div");
       chips.className = "chips";
+      modeChip = chipElement("", "click");
+      modeChip.tabIndex = 0;
+      modeChip.addEventListener("click", cycleMode);
+      modeChip.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          cycleMode();
+        }
+      });
+      syncModeChip();
       chips.append(
         chipElement(state.file.path, "path", state.file.path),
         chipElement(target.method ? "метод" : "выделение"),
         chipElement(`L${target.startLine}–L${target.endLine}`),
-        chipElement(
-          strict ? "строгий режим" : "мягкий режим",
-          "",
-          strict
-            ? "Правки вне диапазона запрещены"
-            : "Правки вне диапазона разрешены штатным edit",
-        ),
+        modeChip,
       );
       area = document.createElement("textarea");
       area.rows = 5;
@@ -1077,7 +1103,7 @@ function openQueryDialog() {
       });
       const hint = document.createElement("div");
       hint.className = "muted dialog-hint";
-      hint.textContent = "Ctrl+Enter — приложить. Фрагмент и текст задачи приложатся к следующему сообщению; отправьте его из чата.";
+      hint.textContent = "Ctrl+Enter — приложить. Чип режима переключается кликом. Фрагмент и текст задачи приложатся к следующему сообщению; отправьте его из чата.";
       body.append(chips, area, hint);
       area.focus();
       area.setSelectionRange(area.value.length, area.value.length);
@@ -1819,13 +1845,17 @@ async function showSettings() {
       const roots = document.createElement("textarea");
       roots.rows = 4;
       roots.value = (state.config.roots ?? []).join("\n");
-      const enforcementLabel = document.createElement("label");
-      enforcementLabel.textContent = "Режим правок";
+      const enforcementFieldLabel = document.createElement("label");
+      enforcementFieldLabel.textContent = "Режим правок (по умолчанию для новых запросов)";
       const enforcement = document.createElement("select");
-      for (const value of ["strict", "soft"]) {
+      for (const value of ["strict", "soft", "free"]) {
         const option = document.createElement("option");
         option.value = value;
-        option.textContent = value === "strict" ? "strict — только bsl_edit с границами" : "soft — штатный Edit, границы в протоколе";
+        option.textContent = value === "strict"
+          ? "strict — только bsl_edit с границами"
+          : value === "soft"
+            ? "soft — штатный Edit, границы в протоколе"
+            : "free — без границ, фрагмент как контекст";
         option.selected = state.config.enforcement === value;
         enforcement.append(option);
       }
@@ -1844,7 +1874,7 @@ async function showSettings() {
         option.selected = state.config.palette === value;
         palette.append(option);
       }
-      body.append(rootsLabel, roots, enforcementLabel, enforcement, paletteLabel, palette);
+      body.append(rootsLabel, roots, enforcementFieldLabel, enforcement, paletteLabel, palette);
       form.roots = roots;
       form.enforcement = enforcement;
       form.palette = palette;

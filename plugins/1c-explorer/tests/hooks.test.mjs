@@ -174,13 +174,8 @@ test("PostToolUse сдвигает область после правки", () =
 
 test("soft: тот же Edit разрешён, инструкция не обещает bsl_edit", () => {
   setEnforcement("soft");
-  const guard = run("edit-guard.mjs", {
-    session_id: "s1",
-    cwd: workspace,
-    tool_name: "Edit",
-    tool_input: { file_path: moduleFile, old_string: "\tБ;", new_string: "\tВ;" },
-  });
-  assert.equal(guard.output, "");
+  // Режим области фиксируется при приложении фрагмента: после смены
+  // настройки прикладываем заново, как это сделает панель.
   const prompt = run("prompt-scope.mjs", {
     session_id: "s1",
     cwd: workspace,
@@ -188,7 +183,61 @@ test("soft: тот же Edit разрешён, инструкция не обе�
   });
   const payload = JSON.parse(prompt.output);
   assert.match(payload.hookSpecificOutput.additionalContext, /bsl_edit в мягком режиме недоступен/);
+  const guard = run("edit-guard.mjs", {
+    session_id: "s1",
+    cwd: workspace,
+    tool_name: "Edit",
+    tool_input: { file_path: moduleFile, old_string: "\tБ;", new_string: "\tВ;" },
+  });
+  assert.equal(guard.output, "");
   setEnforcement("strict");
+});
+
+test("free: Edit вне области разрешён, инструкция без границ", () => {
+  setEnforcement("free");
+  const prompt = run("prompt-scope.mjs", {
+    session_id: "s1",
+    cwd: workspace,
+    prompt: commentPrompt,
+  });
+  const payload = JSON.parse(prompt.output);
+  assert.match(payload.hookSpecificOutput.additionalContext, /Ограничений на правки нет/);
+  assert.doesNotMatch(payload.hookSpecificOutput.additionalContext, /Изменять можно только/);
+  assert.equal(readState(workspace).scopes[0].enforcement, "free");
+  const guard = run("edit-guard.mjs", {
+    session_id: "s1",
+    cwd: workspace,
+    tool_name: "Edit",
+    tool_input: { file_path: moduleFile, old_string: "\tБ;", new_string: "\tВ;" },
+  });
+  assert.equal(guard.output, "");
+  const brief = run("prompt-scope.mjs", {
+    session_id: "s1",
+    cwd: workspace,
+    prompt: "добавь проверку здесь",
+  });
+  assert.match(JSON.parse(brief.output).hookSpecificOutput.additionalContext, /Ограничений на правки нет/);
+  setEnforcement("strict");
+});
+
+test("режим области сильнее конфига: free из диалога работает при strict", () => {
+  // Область записана в free предыдущим тестом, конфиг уже strict.
+  const guard = run("edit-guard.mjs", {
+    session_id: "s1",
+    cwd: workspace,
+    tool_name: "Edit",
+    tool_input: { file_path: moduleFile, old_string: "\tБ;", new_string: "\tВ;" },
+  });
+  assert.equal(guard.output, "");
+  // Новый фрагмент в strict снова включает технические границы.
+  run("prompt-scope.mjs", { session_id: "s1", cwd: workspace, prompt: commentPrompt });
+  const denied = run("edit-guard.mjs", {
+    session_id: "s1",
+    cwd: workspace,
+    tool_name: "Edit",
+    tool_input: { file_path: moduleFile, old_string: "\tБ;", new_string: "\tВ;" },
+  });
+  assert.equal(JSON.parse(denied.output).hookSpecificOutput.permissionDecision, "deny");
 });
 
 test("нераспознанный путь при активной области — fail closed", () => {

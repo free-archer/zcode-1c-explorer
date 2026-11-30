@@ -27,12 +27,14 @@ function main() {
   const tool = input.tool_name ?? input.toolName ?? "";
   const toolInput = input.tool_input ?? input.toolInput ?? {};
 
-  // В мягком режиме границы держатся протоколом в промпте: штатные
-  // инструменты должны работать, иначе режим не отличается от strict.
-  if (loadConfig().enforcement === "soft") return;
-
+  // В мягком и свободном режимах границы держатся протоколом в промпте:
+  // штатные инструменты должны работать, иначе режим не отличается от strict.
+  // Режим запроса хранит область (переключатель в диалоге панели), конфиг —
+  // значение по умолчанию для новых областей.
   const scopes = readActiveScopes(cwd);
   if (scopes.length === 0) return;
+  const enforcement = scopes[0].enforcement ?? loadConfig().enforcement;
+  if (enforcement !== "strict") return;
 
   if (tool === "Bash") {
     guardBash(scopes, toolInput, cwd);

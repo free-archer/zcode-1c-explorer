@@ -8,7 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ENFORCEMENT } from "./bsl-context.mjs";
+import { ENFORCEMENT, isEnforcement } from "./bsl-context.mjs";
 
 export const PALETTES = ["zcode", "contrast", "vscode-dark", "light"];
 
@@ -43,8 +43,8 @@ export function normalizeConfig(raw, { allowUnknown = false } = {}) {
     }
   }
   const enforcement = value.enforcement === undefined ? DEFAULT_CONFIG.enforcement : value.enforcement;
-  if (enforcement !== ENFORCEMENT.strict && enforcement !== ENFORCEMENT.soft) {
-    if (!allowUnknown) throw new Error(`1c-explorer: config.enforcement должен быть "${ENFORCEMENT.strict}" или "${ENFORCEMENT.soft}"`);
+  if (!isEnforcement(enforcement)) {
+    if (!allowUnknown) throw new Error(`1c-explorer: config.enforcement должен быть "${ENFORCEMENT.strict}", "${ENFORCEMENT.soft}" или "${ENFORCEMENT.free}"`);
   }
   const palette = value.palette === undefined ? DEFAULT_CONFIG.palette : value.palette;
   if (!PALETTES.includes(palette) && !allowUnknown) {
