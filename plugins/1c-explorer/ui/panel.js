@@ -19,7 +19,6 @@ const ui = {
   sidebar: document.getElementById("sidebar"),
   sidebarTitle: document.getElementById("sidebar-title-text"),
   filter: document.getElementById("filter"),
-  objects: document.getElementById("object-filter"),
   searchMode: document.getElementById("search-mode"),
   regex: document.getElementById("regex"),
   regexLabel: document.getElementById("regex-label"),
@@ -234,7 +233,6 @@ async function switchRoot(root, { restore = true, force = false } = {}) {
   ui.outline.classList.add("hidden");
   ui.outlineSplit.classList.add("hidden");
   ui.filter.value = "";
-  ui.objects.value = "";
   try {
     const data = await callRoot("app_state_get", { root: state.root });
     const saved = data.state;
@@ -427,6 +425,12 @@ function note(text) {
 
 let searchSeq = 0;
 
+const SEARCH_PLACEHOLDERS = {
+  modules: "Модуль: имя или путь…",
+  code: "Код: подстрока или регулярка…",
+  objects: "Объект 1С: синоним, имя, тип…",
+};
+
 function debounceSearch() {
   if (state.timers.search) clearTimeout(state.timers.search);
   state.timers.search = setTimeout(() => runSearch().catch(showError), 220);
@@ -436,13 +440,16 @@ async function runSearch() {
   const query = ui.filter.value.trim();
   const mode = ui.searchMode.value;
   ui.regexLabel.classList.toggle("hidden", mode !== "code");
+  const seq = ++searchSeq;
   if (query === "") {
-    if (ui.objects.value.trim() !== "") return runObjectSearch();
     setSidebarMode("tree");
     await renderTree();
     return;
   }
-  const seq = ++searchSeq;
+  if (mode === "objects") {
+    await runObjectSearch(query, seq);
+    return;
+  }
   setSidebarMode("search");
   ui.sidebarTitle.textContent = mode === "code" ? "Поиск по коду" : "Поиск модулей";
   ui.list.textContent = "";
@@ -521,27 +528,17 @@ function renderCodeHits(hits) {
   }
 }
 
-let objectSeq = 0;
-
-async function runObjectSearch() {
-  const query = ui.objects.value.trim();
-  if (query === "") {
-    if (ui.filter.value.trim() !== "") return runSearch();
-    setSidebarMode("tree");
-    await renderTree();
-    return;
-  }
-  const seq = ++objectSeq;
+async function runObjectSearch(query, seq) {
   setSidebarMode("objects");
   ui.sidebarTitle.textContent = "Объекты 1С";
   ui.list.textContent = "";
   ui.list.append(note("Ищу объекты…"));
   try {
     const data = await callRoot("app_objects", { root: state.root, query, limit: 150 });
-    if (seq !== objectSeq) return;
+    if (seq !== searchSeq) return;
     renderObjects(data.objects ?? []);
   } catch (error) {
-    if (seq === objectSeq) {
+    if (seq === searchSeq) {
       ui.list.textContent = "";
       ui.list.append(note(error.message));
     }
@@ -600,12 +597,9 @@ function renderObjects(objects) {
 function setSidebarMode(mode) {
   state.sidebarMode = mode;
   syncTreeButton();
-  if (mode !== "changes") {
-    // Изменения — отдельный режим; поля поиска его не сбрасывают молча.
-    if (mode !== "search" && mode !== "objects") {
-      ui.filter.value = "";
-      ui.objects.value = "";
-    }
+  // Изменения — отдельный режим; поле поиска его не сбрасывает молча.
+  if (mode !== "changes" && mode !== "search" && mode !== "objects") {
+    ui.filter.value = "";
   }
 }
 
@@ -1942,18 +1936,9 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-ui.filter.addEventListener("input", () => {
-  if (ui.filter.value.trim() !== "") ui.objects.value = "";
-  debounceSearch();
-});
-ui.objects.addEventListener("input", () => {
-  if (ui.objects.value.trim() !== "") ui.filter.value = "";
-  debounceSearch();
-});
+ui.filter.addEventListener("input", () => debounceSearch());
 ui.searchMode.addEventListener("change", () => {
-  ui.filter.placeholder = ui.searchMode.value === "code"
-    ? "Код: подстрока или регулярка…"
-    : "Модуль: имя или путь…";
+  ui.filter.placeholder = SEARCH_PLACEHOLDERS[ui.searchMode.value] ?? SEARCH_PLACEHOLDERS.modules;
   runSearch().catch(showError);
 });
 ui.regex.addEventListener("change", () => runSearch().catch(showError));
@@ -2001,7 +1986,6 @@ function showTree() {
   state.sidebarHidden = false;
   ui.sidebar.classList.remove("hidden");
   ui.filter.value = "";
-  ui.objects.value = "";
   state.sidebarMode = "tree";
   syncTreeButton();
   renderTree().catch(showError);

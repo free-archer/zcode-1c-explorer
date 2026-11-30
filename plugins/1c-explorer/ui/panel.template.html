@@ -97,7 +97,7 @@
     border: 1px solid var(--border); border-radius: 6px;
   }
   input, select { padding: 4px 7px; }
-  input[type="search"] { flex: 1; min-width: 90px; }
+  input[type="search"] { flex: 1 1 320px; min-width: 140px; }
   button { padding: 4px 9px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -268,7 +268,7 @@
   .obj-row:hover { background: var(--sel); }
   .obj-row .muted { color: var(--fg-soft); }
   @media (max-width: 720px) {
-    header .title, #object-filter { display: none; }
+    header .title { display: none; }
     aside#sidebar { width: 220px; min-width: 120px; }
   }
 </style>
@@ -283,11 +283,10 @@
     <select id="search-mode" title="Что искать">
       <option value="modules">Файлы</option>
       <option value="code">Код</option>
+      <option value="objects">Объект 1С</option>
     </select>
     <input id="filter" type="search" placeholder="Модуль: имя или путь…" autocomplete="off" />
     <label id="regex-label" class="hidden" title="Регулярное выражение"><input id="regex" type="checkbox" /> .*</label>
-    <input id="object-filter" type="search" placeholder="Объект 1С: синоним, имя, тип…" autocomplete="off" />
-    <span class="grow"></span>
     <span id="dirty-dot" class="dot hidden" title="Есть несохранённые правки"></span>
     <button id="save" class="primary hidden" title="Сохранить (Ctrl+S)">Сохранить</button>
     <button id="diff" title="Изменённые файлы (git)">Diff <span id="diff-count"></span></button>
