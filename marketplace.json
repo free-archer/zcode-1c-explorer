@@ -4,7 +4,7 @@
     {
       "name": "1c-explorer",
       "source": "./plugins/1c-explorer",
-      "version": "0.4.8",
+      "version": "0.4.9",
       "description": "Панель 1C Explorer: дерево и подсветка BSL, оглавление, поиск по базе, правка с сохранением, git-обзор, переход по коду и границы правки для модели",
       "displayName": "1C Explorer",
       "description_i18n": {

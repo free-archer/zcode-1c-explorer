@@ -9,7 +9,7 @@ import { describeDefinitionMiss, parseCallee } from "../lib/bsl-navigation.mjs";
 import { methodAtLine, parseOutline } from "../lib/bsl-outline.mjs";
 
 const app = new App(
-  { name: "1c-explorer", version: "0.4.8" },
+  { name: "1c-explorer", version: "0.4.9" },
   { tools: { listChanged: true } },
   { autoResize: false },
 );

@@ -1,6 +1,6 @@
 {
   "name": "1c-explorer",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "Панель 1C Explorer для ZCode: дерево модулей, подсветка BSL, оглавление и панель методов, поиск по базе, ручная правка с сохранением, git-обзор, переход по коду и границы правки для модели",
   "author": {
     "name": "Alexey Bespalov"
@@ -33,6 +33,27 @@
         "server": "1c-explorer",
         "resourceUri": "ui://1c-explorer/panel.html",
         "availability": "session"
+      }
+    ]
+  },
+  "extension": {
+    "engines": {
+      "zcode": "^1.4.0"
+    }
+  },
+  "slots": {
+    "nav.primary": [
+      {
+        "id": "1c-explorer",
+        "target": {
+          "surface": "1c-explorer"
+        },
+        "title": {
+          "ru-RU": "1C Explorer",
+          "en-US": "1C Explorer"
+        },
+        "icon": "file-text",
+        "order": 0
       }
     ]
   }

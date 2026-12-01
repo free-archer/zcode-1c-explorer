@@ -38,7 +38,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.resolve(HERE, "../ui");
 const PANEL_URI = "ui://1c-explorer/panel.html";
 const MIME_HTML = "text/html;profile=mcp-app";
-const VERSION = "0.4.8";
+const VERSION = "0.4.9";
 
 function workspacePath() {
   const raw = process.env.ZCODE_WORKSPACE_ROOT || process.env.ZCODE_PROJECT_DIR || process.cwd();
