@@ -29,7 +29,7 @@ import { gitChanges, gitFileDiff } from "../lib/git.mjs";
 import { PathPolicyError, isInside, normalizeRoot, rootLabel, selectRoot } from "../lib/paths.mjs";
 import { readViewState, writeViewState } from "../lib/view-state.mjs";
 import {
-  SCOPE_TTL_MS, readActiveScopes, scopeCwd, writeState,
+  SCOPE_TTL_MS, clearScopes, readActiveScopes, scopeCwd, writeState,
 } from "../lib/scope-store.mjs";
 import { shiftScope } from "../lib/range-guard.mjs";
 import { searchModules } from "../lib/search.mjs";
@@ -38,7 +38,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.resolve(HERE, "../ui");
 const PANEL_URI = "ui://1c-explorer/panel.html";
 const MIME_HTML = "text/html;profile=mcp-app";
-const VERSION = "0.4.5";
+const VERSION = "0.4.8";
 
 function workspacePath() {
   const raw = process.env.ZCODE_WORKSPACE_ROOT || process.env.ZCODE_PROJECT_DIR || process.cwd();
@@ -279,7 +279,8 @@ server.registerTool(
     description: "Правка BSL строго внутри целевого фрагмента. old_string обязан встретиться ровно один раз внутри цели "
       + "(method или startLine/endLine), замена не выходит за цель, структура модуля (методы, области, КонецПроцедуры) "
       + "проверяется до записи, BOM и EOL сохраняются. При активной области панели в режиме strict цель не может быть шире неё; "
-      + "в режиме soft инструмент недоступен, в free область не ограничивает цель. "
+      + "в режиме soft инструмент недоступен, в free область не ограничивает цель. Область снимается кнопкой "
+      + "«Снять ограничение» в панели 1C Explorer (или приложенным заново фрагментом). "
       + "expect_version — версия из bsl_read: если фрагмент изменился, правка отклоняется.",
     inputSchema: {
       path: z.string().describe("Путь модуля"),
@@ -327,14 +328,16 @@ server.registerTool(
       if (fileScopes.length === 0) {
         throw new EditGuardError(
           "TARGET_OUTSIDE_SCOPE",
-          `активная область относится к ${scopes.map((scope) => scope.display).join(", ")}, а правится ${doc.path}`,
+          `активная область относится к ${scopes.map((scope) => scope.display).join(", ")}, а правится ${doc.path}. `
+            + "Если файл нужен для задачи, попросите пользователя нажать «Снять ограничение» в панели 1C Explorer или приложить нужный фрагмент.",
         );
       }
       if (!fileScopes.some((scope) => startLine >= scope.startLine && endLine <= scope.endLine)) {
         const allowed = fileScopes.map((scope) => `L${scope.startLine}–L${scope.endLine}`).join(", ");
         throw new EditGuardError(
           "TARGET_OUTSIDE_SCOPE",
-          `цель L${startLine}–L${endLine} шире активной области ${allowed}; выбери method/range внутри неё`,
+          `цель L${startLine}–L${endLine} шире активной области ${allowed}; выбери method/range внутри неё. `
+            + "Если задача требует шире, попросите пользователя нажать «Снять ограничение» в панели 1C Explorer или приложить нужный фрагмент.",
         );
       }
       // Область запомнила редакцию файла: если файл успел измениться (правка
@@ -671,6 +674,7 @@ server.registerTool(
     },
   },
   wrap(async ({ config }) => {
+    const previous = configNow();
     const normalized = normalizeConfig(config);
     const absoluteRoots = [];
     for (const root of normalized.roots) {
@@ -685,7 +689,16 @@ server.registerTool(
       absoluteRoots.push(normalizeRoot(candidate));
     }
     const saved = saveConfig({ ...normalized, roots: absoluteRoots });
-    return ok("конфиг сохранён", { config: saved, roots: rootDescriptors(rootsNow()) });
+    // Область помнит режим, выбранный при её создании, и он приоритетнее
+    // конфига. Без сброса переключение «Режим правок» не действовало бы на
+    // уже приложенный фрагмент — именно так ограничение и «залипало».
+    const cleared = saved.enforcement !== previous.enforcement ? clearScopes(SCOPE_CWD) : [];
+    return ok(
+      cleared.length > 0
+        ? `конфиг сохранён, текущая область снята (${cleared.length})`
+        : "конфиг сохранён",
+      { config: saved, roots: rootDescriptors(rootsNow()), clearedScopes: cleared, scope: scopeSnapshot() },
+    );
   }),
 );
 
@@ -879,13 +892,16 @@ server.registerTool(
 server.registerTool(
   "app_close_scope",
   {
-    title: "Сбросить область",
-    description: "Внутренний инструмент панели: закрытие панели снимает область правки.",
+    title: "Снять область",
+    description: "Внутренний инструмент панели: снимает активную область правки и отключает ограничения правок до следующего приложенного фрагмента. Вызывается кнопкой панели и при её закрытии.",
     inputSchema: {},
   },
   wrap(async () => {
-    writeState(SCOPE_CWD, [], { source: "panel-close" });
-    return ok("область снята", { scopes: [] });
+    const cleared = clearScopes(SCOPE_CWD);
+    return ok(
+      cleared.length === 0 ? "активной области нет" : "область снята: ограничения правок отключены",
+      { scopes: [], cleared, scope: scopeSnapshot() },
+    );
   }),
 );
 

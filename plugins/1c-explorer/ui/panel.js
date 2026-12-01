@@ -9,7 +9,7 @@ import { describeDefinitionMiss, parseCallee } from "../lib/bsl-navigation.mjs";
 import { methodAtLine, parseOutline } from "../lib/bsl-outline.mjs";
 
 const app = new App(
-  { name: "1c-explorer", version: "0.4.5" },
+  { name: "1c-explorer", version: "0.4.8" },
   { tools: { listChanged: true } },
   { autoResize: false },
 );
@@ -42,6 +42,7 @@ const ui = {
   filePath: document.getElementById("file-path"),
   fileMeta: document.getElementById("file-meta"),
   statusChip: document.getElementById("status-chip"),
+  scopeChip: document.getElementById("scope-chip"),
   dirtyDot: document.getElementById("dirty-dot"),
   editor: document.getElementById("editor"),
   empty: document.getElementById("empty"),
@@ -60,6 +61,7 @@ const state = {
   roots: [],
   root: "",
   config: { enforcement: "strict", palette: "zcode", roots: [] },
+  scopes: [],
   file: null,
   editor: null,
   outline: { methods: [], regions: [], totalLines: 1 },
@@ -135,11 +137,13 @@ async function refreshBootstrap() {
   state.workspace = data.workspace;
   state.roots = data.roots ?? [];
   state.config = data.config ?? state.config;
+  state.scopes = data.scope?.scopes ?? state.scopes;
   if (!state.roots.some((root) => root.path === state.root)) {
     state.root = state.roots[0]?.path ?? "";
   }
   syncRootSelect();
   applyPalette(state.config.palette);
+  syncScopeUi();
 }
 
 // --- статус и ошибки ---
@@ -171,11 +175,11 @@ function applyTheme(theme) {
 }
 
 function applyPalette(palette) {
-  const classes = ["palette-contrast", "palette-vscode-dark", "palette-light"];
-  for (const name of classes) document.documentElement.classList.remove(name);
-  if (palette === "contrast") document.documentElement.classList.add("palette-contrast");
-  if (palette === "vscode-dark") document.documentElement.classList.add("palette-vscode-dark");
-  if (palette === "light") document.documentElement.classList.add("palette-light");
+  // Класс темы — palette-<имя>; zcode ничего не переопределяет и следует теме хоста.
+  for (const name of [...document.documentElement.classList]) {
+    if (name.startsWith("palette-")) document.documentElement.classList.remove(name);
+  }
+  if (palette !== "zcode") document.documentElement.classList.add(`palette-${palette}`);
 }
 
 // --- корни ---
@@ -925,6 +929,40 @@ function updateAddButton() {
   ui.queryOpen.disabled = disabled;
 }
 
+// --- область правки ---
+
+// Чип в строке файла — видимое напоминание, что ограничение ещё действует.
+// Без него снять «залипшую» область было нечем: она привязана к рабочей
+// области и живёт до нового фрагмента, закрытия панели или TTL.
+function syncScopeUi() {
+  const scope = state.scopes[0];
+  if (!scope) {
+    ui.scopeChip.classList.add("hidden");
+    ui.scopeChip.textContent = "";
+    ui.scopeChip.title = "";
+    return;
+  }
+  const name = scope.display ?? scope.path ?? "файл";
+  const lines = scope.startLine === scope.endLine ? scope.startLine : `${scope.startLine}–${scope.endLine}`;
+  const mode = scope.enforcement ?? state.config.enforcement;
+  ui.scopeChip.textContent = `ограничение: ${enforcementLabel(mode)} · снять`;
+  ui.scopeChip.title = `Правки разрешены только в ${name} L${lines}. Нажмите, чтобы снять ограничение.`;
+  ui.scopeChip.classList.remove("hidden");
+}
+
+async function clearScope() {
+  try {
+    const data = await callTool("app_close_scope", {});
+    state.scopes = data.scope?.scopes ?? [];
+    syncScopeUi();
+    setStatus(data.cleared?.length > 0
+      ? "Ограничение снято: агент снова может править любой модуль."
+      : "Активной области правки не было.");
+  } catch (error) {
+    showError(error);
+  }
+}
+
 // --- «Добавить в чат» ---
 
 async function addToChat(options = {}) {
@@ -1001,6 +1039,8 @@ async function addToChat(options = {}) {
       },
     });
     ui.comment.value = "";
+    state.scopes = [scope];
+    syncScopeUi();
     const range = `L${scope.startLine}–${scope.endLine}`;
     setStatus(`Фрагмент приложен к следующему сообщению: ${scopePath} ${range}, ${enforcementLabel(enforcement)}`);
     scheduleViewState();
@@ -1846,7 +1886,7 @@ async function showSettings() {
       roots.rows = 4;
       roots.value = (state.config.roots ?? []).join("\n");
       const enforcementFieldLabel = document.createElement("label");
-      enforcementFieldLabel.textContent = "Режим правок (по умолчанию для новых запросов)";
+      enforcementFieldLabel.textContent = "Режим правок для новых фрагментов (смена режима снимает текущую область)";
       const enforcement = document.createElement("select");
       for (const value of ["strict", "soft", "free"]) {
         const option = document.createElement("option");
@@ -1867,6 +1907,8 @@ async function showSettings() {
         ["light", "VS Code Light+"],
         ["contrast", "контрастная"],
         ["vscode-dark", "VS Code Dark+"],
+        ["edt-dark", "1C:EDT Dark"],
+        ["edt-light", "1C:EDT Light"],
       ]) {
         const option = document.createElement("option");
         option.value = value;
@@ -1895,13 +1937,16 @@ async function showSettings() {
             });
             state.config = data.config;
             state.roots = data.roots ?? state.roots;
+            state.scopes = data.scope?.scopes ?? state.scopes;
             applyPalette(state.config.palette);
             syncRootSelect();
+            syncScopeUi();
             modal.close();
             if (!state.roots.some((root) => root.path === state.root)) {
               await switchRoot(state.roots[0]?.path ?? "", { restore: true });
             }
-            setStatus(`Настройки сохранены: ${state.config.enforcement}, ${state.config.palette}`);
+            const clearedSuffix = data.clearedScopes?.length > 0 ? ", текущая область снята" : "";
+            setStatus(`Настройки сохранены: ${state.config.enforcement}, ${state.config.palette}${clearedSuffix}`);
           } catch (error) {
             showError(error);
           }
@@ -1982,6 +2027,7 @@ ui.diff.addEventListener("click", () => {
   renderChanges();
 });
 ui.settings.addEventListener("click", showSettings);
+ui.scopeChip.addEventListener("click", () => clearScope());
 ui.toggleTree.addEventListener("click", showTree);
 ui.sidebarBack.addEventListener("click", showTree);
 ui.sidebarClose.addEventListener("click", toggleSidebar);
@@ -2120,9 +2166,11 @@ async function bootstrap() {
   state.workspace = data.workspace;
   state.roots = data.roots ?? [];
   state.config = data.config ?? state.config;
+  state.scopes = data.scope?.scopes ?? [];
   state.root = state.roots[0]?.path ?? "";
   syncRootSelect();
   applyPalette(state.config.palette);
+  syncScopeUi();
   state.booted = false;
   await switchRoot(state.root, { restore: true, force: true });
   state.booted = true;

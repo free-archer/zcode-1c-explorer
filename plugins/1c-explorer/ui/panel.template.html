@@ -107,6 +107,83 @@
     --bslx-preprocessor-font: normal;
     --bslx-control-weight: 400;
   }
+  :root.palette-edt-dark {
+    /* 1C:EDT Dark — цвета сняты с эталонного скриншота редактора EDT. */
+    color-scheme: dark;
+    --bg: #1d1d1d;
+    --bg-soft: #1e1e1e;
+    --bg-elevated: #232323;
+    --fg: #d4d4d4;
+    --fg-soft: #b5b5b5;
+    --border: #333333;
+    --accent: #87cfeb;
+    --bslx-bg: #1d1d1d;
+    --bslx-gutter-bg: #1e1e1e;
+    --bslx-fg: #87cfeb;
+    --bslx-muted: #b5b5b5;
+    --bslx-accent: #87cfeb;
+    --bslx-selection: #1b6291;
+    --bslx-added: #7ccc7c;
+    --bslx-modified: #87cfeb;
+    --bslx-removed: #fe785a;
+    --bslx-keyword: #fe785a;
+    --bslx-string: #c0c0c0;
+    --bslx-number: #c0c0c0;
+    --bslx-date: #c0c0c0;
+    --bslx-comment: #7ccc7c;
+    --bslx-preprocessor: #fe785a;
+    --bslx-annotation: #fe785a;
+    /* Точки, запятые, скобки, = + - и прочие знаки — оранжевые. */
+    --bslx-punct: #ff9b4f;
+    --bslx-operator: #ff9b4f;
+    --bslx-sign: #ff9b4f;
+    /* В EDT идентификаторы, вызовы и типы одного цвета — светлого голубого. */
+    --bslx-variable: #87cfeb;
+    --bslx-call: #87cfeb;
+    --bslx-routine: #87cfeb;
+    --bslx-type: #87cfeb;
+    --bslx-comment-font: normal;
+    --bslx-preprocessor-font: normal;
+    --bslx-control-weight: 400;
+  }
+  :root.palette-edt-light {
+    /* 1C:EDT Light — те же роли, что в EDT Dark, но цвета пересчитаны
+       под белый фон: контраст каждого токена не ниже 4.5:1. */
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-soft: #f5f5f5;
+    --bg-elevated: #ffffff;
+    --fg: #1f2328;
+    --fg-soft: #5c6670;
+    --border: #d8dce3;
+    --accent: #0f6c94;
+    --bslx-bg: #ffffff;
+    --bslx-gutter-bg: #f5f5f5;
+    --bslx-fg: #0f6c94;
+    --bslx-muted: #6f6f6f;
+    --bslx-accent: #0f6c94;
+    --bslx-selection: #d9edf7;
+    --bslx-added: #2e7d32;
+    --bslx-modified: #0f6c94;
+    --bslx-removed: #c0391f;
+    --bslx-keyword: #c0391f;
+    --bslx-string: #5a5a5a;
+    --bslx-number: #5a5a5a;
+    --bslx-date: #5a5a5a;
+    --bslx-comment: #2e7d32;
+    --bslx-preprocessor: #c0391f;
+    --bslx-annotation: #c0391f;
+    --bslx-punct: #b45309;
+    --bslx-operator: #b45309;
+    --bslx-sign: #b45309;
+    --bslx-variable: #0f6c94;
+    --bslx-call: #0f6c94;
+    --bslx-routine: #0f6c94;
+    --bslx-type: #0f6c94;
+    --bslx-comment-font: normal;
+    --bslx-preprocessor-font: normal;
+    --bslx-control-weight: 400;
+  }
   :root.palette-light {
     color-scheme: light;
     --bg: #ffffff;
@@ -372,6 +449,7 @@
           <span id="file-path">Файл не выбран</span>
           <span id="file-meta" class="muted"></span>
           <span id="status-chip" class="chip hidden"></span>
+          <span id="scope-chip" class="chip warn click hidden" title="Активно ограничение правок"></span>
           <span id="target-mode" class="chip hidden"></span>
         </div>
         <div id="editor"></div>

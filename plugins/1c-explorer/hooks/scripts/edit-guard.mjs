@@ -54,7 +54,7 @@ function main() {
   if (!/\.(bsl|os)$/i.test(file)) return;
   const fileScopes = scopes.filter((scope) => sameFile(scope.file, file));
   if (fileScopes.length === 0) {
-    deny(`1c-explorer: правка вне разрешённой области. Запрос привязан к ${scopeList(scopes)}, а изменяется ${target}. Если нужен этот файл, попросите пользователя приложить к запросу нужный фрагмент.`);
+    deny(`1c-explorer: правка вне разрешённой области. Запрос привязан к ${scopeList(scopes)}, а изменяется ${target}. Если нужен этот файл, попросите пользователя приложить к запросу нужный фрагмент или нажать «Снять ограничение» в панели 1C Explorer.`);
     return;
   }
 
@@ -95,7 +95,7 @@ function guardEdit(fileScopes, file, toolInput, cwd) {
 
   if (inside.length === 0) {
     const lines = occurrences.map((item) => (item.startLine === item.endLine ? item.startLine : `${item.startLine}-${item.endLine}`)).join(", ");
-    deny(`1c-explorer: заменяемый фрагмент находится в строках ${lines}, а разрешены ${scopeList(fileScopes)}. Правка вне области отклонена.`);
+    deny(`1c-explorer: заменяемый фрагмент находится в строках ${lines}, а разрешены ${scopeList(fileScopes)}. Правка вне области отклонена. Если нужно шире, попросите пользователя приложить новый фрагмент или нажать «Снять ограничение» в панели 1C Explorer.`);
     return;
   }
 
@@ -134,7 +134,7 @@ function guardPatch(fileScopes, file, toolInput, cwd) {
   }
   if (outside.length > 0) {
     const shown = outside.map((range) => (range.startLine === range.endLine ? range.startLine : `${range.startLine}-${range.endLine}`)).join(", ");
-    deny(`1c-explorer: патч затрагивает строки ${shown} вне разрешённой области ${scopeList(fileScopes)}. Применяйте изменения только внутри области.`);
+    deny(`1c-explorer: патч затрагивает строки ${shown} вне разрешённой области ${scopeList(fileScopes)}. Применяйте изменения только внутри области или попросите пользователя снять ограничение в панели 1C Explorer.`);
     return;
   }
 
@@ -162,7 +162,7 @@ function guardWrite(fileScopes, file, toolInput, cwd) {
 
   const region = changedRegion(previous, next);
   if (!fileScopes.some((scope) => isInside(scope, region.startLine, region.endLine))) {
-    deny(`1c-explorer: перезапись затрагивает строки ${region.startLine}-${region.endLine}, а разрешены ${scopeList(fileScopes)}. Правка вне области отклонена.`);
+    deny(`1c-explorer: перезапись затрагивает строки ${region.startLine}-${region.endLine}, а разрешены ${scopeList(fileScopes)}. Правка вне области отклонена. Если нужно шире, попросите пользователя снять ограничение в панели 1C Explorer.`);
     return;
   }
 
@@ -183,7 +183,7 @@ function guardBash(scopes, toolInput, cwd) {
     return command.includes(scope.file) || command.includes(scope.display) || command.includes(base);
   });
   if (mentioned.length === 0) return;
-  deny(`1c-explorer: изменение ${mentioned[0].display} через оболочку нельзя проверить по строкам. Используйте Edit и разрешённую область ${scopeList(mentioned)}.`);
+  deny(`1c-explorer: изменение ${mentioned[0].display} через оболочку нельзя проверить по строкам. Используйте Edit и разрешённую область ${scopeList(mentioned)} или попросите пользователя снять ограничение в панели 1C Explorer.`);
 }
 
 function scopeList(scopes) {

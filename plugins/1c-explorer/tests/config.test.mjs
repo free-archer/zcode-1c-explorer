@@ -20,6 +20,14 @@ test("free — допустимый режим", () => {
   assert.equal(normalizeConfig({ enforcement: "free" }).enforcement, "free");
 });
 
+test("edt-dark — допустимая палитра", () => {
+  assert.equal(normalizeConfig({ palette: "edt-dark" }).palette, "edt-dark");
+});
+
+test("edt-light — допустимая палитра", () => {
+  assert.equal(normalizeConfig({ palette: "edt-light" }).palette, "edt-light");
+});
+
 test("корни нормализуются и не дублируются", () => {
   const config = normalizeConfig({ roots: ["/a/b/", "/a/b", "/c"] });
   assert.deepEqual(config.roots, ["/a/b", "/c"]);

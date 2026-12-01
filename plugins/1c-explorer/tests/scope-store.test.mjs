@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { readActiveScopes, writeState, statePath, SCOPE_TTL_MS } from "../lib/scope-store.mjs";
+import { readActiveScopes, writeState, clearScopes, statePath, SCOPE_TTL_MS } from "../lib/scope-store.mjs";
 
 function withTempDir(run) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zce-test-"));
@@ -39,5 +39,15 @@ test("просроченная область не возвращается", ()
 test("без файла состояния область пуста", () => {
   withTempDir(() => {
     assert.deepEqual(readActiveScopes("/missing-workspace"), []);
+  });
+});
+
+test("clearScopes снимает область и возвращает снятое", () => {
+  withTempDir(() => {
+    const scope = { file: "/tmp/a.bsl", display: "a.bsl", startLine: 1, endLine: 2 };
+    writeState("/w3", [scope]);
+    assert.deepEqual(clearScopes("/w3"), [scope]);
+    assert.deepEqual(readActiveScopes("/w3"), []);
+    assert.deepEqual(clearScopes("/w3"), []);
   });
 });

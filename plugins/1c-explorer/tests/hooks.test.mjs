@@ -253,6 +253,24 @@ test("нераспознанный путь при активной област
   assert.match(payload.hookSpecificOutput.permissionDecisionReason, /не удалось определить файл/);
 });
 
+test("SessionStart нового чата снимает область", () => {
+  run("prompt-scope.mjs", { session_id: "s1", cwd: workspace, prompt: commentPrompt });
+  assert.equal(readState(workspace).scopes.length, 1);
+  const reset = run("session-reset.mjs", { session_id: "s2", cwd: workspace, source: "startup" });
+  assert.equal(reset.status, 0, reset.error);
+  assert.equal(reset.output, "");
+  assert.equal(readState(workspace).scopes.length, 0);
+  // После снятия правка вне прежней области больше не отклоняется.
+  const guard = run("edit-guard.mjs", {
+    session_id: "s2",
+    cwd: workspace,
+    tool_name: "Edit",
+    tool_input: { file_path: moduleFile, old_string: "\tБ;", new_string: "\tВ;" },
+  });
+  assert.equal(guard.status, 0, guard.error);
+  assert.equal(guard.output, "");
+});
+
 test.after(() => {
   fs.rmSync(workspace, { recursive: true, force: true });
   fs.rmSync(data, { recursive: true, force: true });

@@ -227,6 +227,31 @@ const staleScope = await call("bsl_edit", {
 expectError(staleScope.result, "TARGET_CHANGED");
 console.log("save/conflict/hash/stale-scope ok");
 
+// Явное снятие области: ограничения исчезают до нового фрагмента.
+const cleared = await call("app_close_scope");
+assert.equal(cleared.data.scope.scopes.length, 0);
+assert.equal(cleared.data.cleared.length, 1);
+
+// Смена режима в конфиге тоже снимает область: иначе strict «залипал»,
+// потому что область помнит свой режим и он приоритетнее конфига.
+await call("app_set_scope", {
+  root,
+  path: "CommonModules/Тест/Module.bsl",
+  startLine: 4,
+  endLine: 7,
+  mode: "method",
+  method: "Приветствие",
+});
+const freeConfig = await call("app_config_set", {
+  config: { roots: [root], enforcement: "free", palette: "zcode" },
+});
+assert.equal(freeConfig.data.scope.scopes.length, 0);
+assert.equal(freeConfig.data.clearedScopes.length, 1);
+await call("app_config_set", {
+  config: { roots: [root], enforcement: "strict", palette: "zcode" },
+});
+console.log("clear-scope/config-clear ok");
+
 const search = await call("app_search", { root, query: "Здравствуйте" });
 assert.ok(search.data.hits.length >= 1);
 const objects = await call("app_objects", { root, query: "номенклатура" });

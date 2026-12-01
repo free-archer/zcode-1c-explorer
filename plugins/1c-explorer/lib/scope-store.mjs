@@ -67,6 +67,17 @@ export function readActiveScopes(cwd) {
   return scopes;
 }
 
+// Явное снятие области: следующая правка не проверяется, пока пользователь
+// не приложит новый фрагмент. Возвращает снятые области, чтобы UI показал,
+// что именно перестало действовать (и не снимал «пустоту» молча).
+export function clearScopes(cwd) {
+  const state = readState(cwd);
+  const scopes = Array.isArray(state.scopes) ? state.scopes : [];
+  writeState(cwd, [], { source: "clear" });
+  clearPending(cwd);
+  return scopes;
+}
+
 export function readPending(cwd) {
   return readJson(pendingPath(cwd), null);
 }

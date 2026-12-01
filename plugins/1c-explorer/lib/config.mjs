@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { ENFORCEMENT, isEnforcement } from "./bsl-context.mjs";
 
-export const PALETTES = ["zcode", "contrast", "vscode-dark", "light"];
+export const PALETTES = ["zcode", "contrast", "vscode-dark", "edt-dark", "edt-light", "light"];
 
 export const DEFAULT_CONFIG = {
   roots: [],

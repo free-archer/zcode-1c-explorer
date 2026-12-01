@@ -136,7 +136,7 @@ const theme = EditorView.theme({
   ".cm-scroller": { fontFamily: "var(--bslx-font, ui-monospace, 'JetBrains Mono', 'Fira Code', monospace)", lineHeight: "1.5" },
   ".cm-content": { padding: "8px 0 40px", minWidth: "100%" },
   ".cm-gutters": {
-    backgroundColor: "var(--bslx-bg, var(--color-background-primary, #fff))",
+    backgroundColor: "var(--bslx-gutter-bg, var(--bslx-bg, var(--color-background-primary, #fff)))",
     color: "var(--bslx-muted, var(--color-text-secondary, #5b6472))",
     border: "none",
     opacity: ".75",
@@ -145,7 +145,7 @@ const theme = EditorView.theme({
   ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--bslx-fg, #1c1f24) 6%, transparent)" },
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--bslx-fg, #1c1f24)" },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
-    backgroundColor: "color-mix(in srgb, var(--bslx-accent, #2f6fdb) 28%, transparent)",
+    backgroundColor: "var(--bslx-selection, color-mix(in srgb, var(--bslx-accent, #2f6fdb) 28%, transparent))",
   },
   ".cm-selectionMatch": { backgroundColor: "color-mix(in srgb, var(--bslx-accent, #2f6fdb) 18%, transparent)" },
   ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--bslx-accent, #2f6fdb) 25%, transparent)" },
